@@ -1,5 +1,5 @@
 /* Offline support: keeps the app and its images on the phone. Bump VERSION when files change. */
-const VERSION = "fp-v22";
+const VERSION = "fp-v23";
 const ASSETS = [
  "./",
  "index.html",

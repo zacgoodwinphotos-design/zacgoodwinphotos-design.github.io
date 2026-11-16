@@ -193,6 +193,15 @@ th{font-weight:500;color:var(--muted);font-size:12px;border-top:0}
 .restgym{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border-radius:14px;border:1px dashed var(--line);color:var(--muted);font-size:14px}
 .restgym p{margin:0}
 .restgym .linkbtn{margin-top:0;align-self:flex-start}
+.cardsbar{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.cardsbar .linkbtn{margin-top:0}
+.reorder{gap:12px}
+.rhint{margin:0;font-size:13px;color:var(--muted)}
+.rlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.rlist li{display:grid;grid-template-columns:24px minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:6px 6px 6px 10px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.rnum{font-size:12px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+.rname{font-weight:600;font-size:14px}
+.rbtn{width:38px;height:38px}
 .restline{margin:0;font-size:13px;color:var(--muted)}
 .row{grid-template-columns:52px minmax(0,1fr) auto}
 .backup{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
@@ -250,7 +259,7 @@ body{padding-bottom:72px}
   <section class="today" id="today" aria-label="Daily overview"></section>
   <div class="restgym" id="restGym" hidden><p id="restGymText">No gym session today.</p><button class="linkbtn" id="gymAnyway">Do a gym session anyway</button></div>
   <nav class="tabs" id="tabs" aria-label="Session"></nav>
-  <div class="status" id="status">Loading your log…</div>
+  <div class="cardsbar" id="cardsbar"><div class="status" id="status">Loading your log…</div><button class="linkbtn" id="reorderBtn">Reorder</button></div>
   <main id="cards" class="wrap" style="gap:12px"></main>
   <details class="backup" id="backupBox">
     <summary><h2>Backup</h2></summary>
@@ -430,11 +439,35 @@ function renderTabs(){
   renderToday();
   document.getElementById("tabs").innerHTML = PLAN.map(p=>`<button class="tab" id="tab-${p.key}" aria-pressed="${p.key===current}" data-k="${p.key}">${p.label}<small>${p.day}</small></button>`).join("");
 }
+/* Exercise order: each session can have its own order, saved on this device and used every week. */
+let reorderMode = false;
+function loadOrder(key){ try{ return JSON.parse(localStorage.getItem("fp.order."+key)||"null"); }catch(_){ return null; } }
+function saveOrder(key, names){ try{ names ? localStorage.setItem("fp.order."+key, JSON.stringify(names)) : localStorage.removeItem("fp.order."+key); }catch(_){} }
+function orderedEx(sess){
+  const saved = loadOrder(sess.key); if(!saved) return sess.ex.slice();
+  const byName = new Map(sess.ex.map(e=>[e[0], e]));
+  const out = saved.filter(n=>byName.has(n)).map(n=>byName.get(n));
+  sess.ex.forEach(e=>{ if(!out.includes(e)) out.push(e); });   // exercises added to the plan later go at the end
+  return out;
+}
 function render(){
   renderTabs();
   const date = dayInput.value || today();
   const sess = PLAN.find(p=>p.key===current);
-  const html = sess.ex.map(ex=>{
+  const exList = orderedEx(sess);
+  document.getElementById("reorderBtn").textContent = reorderMode ? "Done" : "Reorder";
+  let reorderHtml = "";
+  if(reorderMode){
+    const custom = !!loadOrder(sess.key);
+    reorderHtml = `<section class="card reorder">
+      <p class="rhint">Move exercises up or down. ${sess.label} will use this order every week.</p>
+      <ol class="rlist">${exList.map((ex,k)=>`<li><span class="rnum">${k+1}</span><span class="rname">${ex[0]}</span>
+        <button class="navbtn rbtn" data-move="${k}|-1" aria-label="Move ${ex[0]} up" ${k===0?"disabled":""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+        <button class="navbtn rbtn" data-move="${k}|1" aria-label="Move ${ex[0]} down" ${k===exList.length-1?"disabled":""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></li>`).join("")}</ol>
+      <div class="bbtns"><button class="add" data-reorder-done>Done</button>${custom ? `<button class="ghost" data-reorder-reset>Reset to plan order</button>` : ""}</div>
+    </section>`;
+  }
+  const html = reorderMode ? reorderHtml : exList.map(ex=>{
     const [name,nSets,lo,hi] = ex, id = date+"_"+slug(name);
     const hist = history(name);
     const todayRec = LOG[id];
@@ -497,7 +530,7 @@ function render(){
   /* Rest days: no gym session planned on this date, so hide the exercises unless asked. */
   const di = dayIdx(date), noGym = di>=0 && di<=27 && !gymOn(date) && !gymAnyway;
   document.getElementById("restGym").hidden = true;   // rest days show nothing below the day plan
-  for(const id of ["tabs","status","cards"]) document.getElementById(id).hidden = noGym;
+  for(const id of ["tabs","cardsbar","cards"]) document.getElementById(id).hidden = noGym;
   if(noGym){
     const runToday = schedule().some(x=>x.date===date && x.type==="run");
     document.getElementById("restGymText").textContent = runToday ? "No gym session on this day, just the run above." : "No gym session on this day.";
@@ -623,7 +656,7 @@ function save(id, rec){
 
 document.getElementById("tabs").addEventListener("click",e=>{
   const b=e.target.closest("[data-k]"); if(!b) return;
-  current=b.dataset.k; try{localStorage.setItem("liftlog.tab",current)}catch(_){}
+  current=b.dataset.k; reorderMode=false; try{localStorage.setItem("liftlog.tab",current)}catch(_){}
   render();
 });
 
@@ -1026,7 +1059,15 @@ document.getElementById("cards").addEventListener("submit",e=>{
   render(); save(id, rec);
   startRest(name);
 });
+document.getElementById("reorderBtn").addEventListener("click", ()=>{ reorderMode = !reorderMode; render(); });
 document.getElementById("cards").addEventListener("click",e=>{
+  const mv=e.target.closest("[data-move]");
+  if(mv){ const sess=PLAN.find(p=>p.key===current), list=orderedEx(sess).map(x=>x[0]); const [k,d]=mv.dataset.move.split("|").map(Number);
+    const j=k+d; if(j<0||j>=list.length) return; [list[k],list[j]]=[list[j],list[k]];
+    saveOrder(sess.key, list.join()===sess.ex.map(x=>x[0]).join() ? null : list); render();
+    const btn=document.querySelector(`[data-move="${j}|${d}"]`) || document.querySelector(`[data-move="${j}|${-d}"]`); if(btn) btn.focus(); return; }
+  if(e.target.closest("[data-reorder-done]")){ reorderMode=false; render(); return; }
+  if(e.target.closest("[data-reorder-reset]")){ saveOrder(current, null); render(); toast("Back to the plan order"); return; }
   const ts=e.target.closest("[data-tstart]");
   if(ts){ if(!T) startTimer(ts.dataset.tstart); return; }
   const tc=e.target.closest("[data-tcancel]");
