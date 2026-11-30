@@ -351,12 +351,24 @@ const PLAN = [
   {key:"ua", label:"Upper A", day:"Mon", ex:[
     ["Machine Bench Press",4,8,10,2.5],["Dumbbell Row",4,10,12,2],["Dumbbell Shoulder Press",3,10,12,2],["Machine Fly",3,12,15,2.5],["Cable Tricep Pushdown",3,12,15,2.5],["Hammer Curl",3,10,12,2]]},
   {key:"la", label:"Lower A", day:"Tue", ex:[
-    ["Leg Press",4,8,10,5],["Romanian Deadlift",3,8,10,2.5],["Dumbbell Hip Thrust",3,10,12,2],["Seated Calf Press",3,12,15,5],["Plank",3,60,75,5,"time"]]},
+    ["Leg Press",4,8,10,5],["Romanian Deadlift",3,8,10,2.5],["Dumbbell Hip Thrust",3,10,12,2],["Seated Calf Press",3,12,15,5],["Plank",3,75,90,5,"time"]]},
   {key:"ub", label:"Upper B", day:"Wed", ex:[
     ["Lat Pulldown",4,10,12,2.5],["Cable Row",4,8,10,2.5],["Dumbbell Bench Press",3,10,12,2],["Cable Face Pull",3,12,15,2.5],["Dumbbell Bicep Curl",3,10,12,2],["Incline Dumbbell Curl",3,10,12,2],["Dumbbell Skullcrusher",3,10,12,2]]},
   {key:"lb", label:"Lower B", day:"Thu", ex:[
     ["Dumbbell Lunge",3,8,10,2],["Single-Leg RDL",3,8,10,2],["Seated Leg Curl",3,10,12,2.5],["Single-Leg Calf Raise",3,12,15,2],["Hip Abductor",3,12,15,5]]},
 ];
+/* Block 2 (30 Nov – 24 Jan): where each lift should be by the end of week 11 if the plan goes well.
+   [goal weight, goal reps]. The day-to-day suggestion still comes from your last session. */
+const GOAL = {
+  "Machine Bench Press":[47.5,10], "Dumbbell Row":[22,12], "Dumbbell Shoulder Press":[14,12], "Machine Fly":[38,15],
+  "Cable Tricep Pushdown":[25,15], "Hammer Curl":[14,12],
+  "Leg Press":[98,10], "Romanian Deadlift":[47.5,10], "Dumbbell Hip Thrust":[24,12], "Seated Calf Press":[38,15], "Plank":[90,"s"],
+  "Lat Pulldown":[30,12], "Cable Row":[32.5,10], "Dumbbell Bench Press":[20,12], "Cable Face Pull":[21,15],
+  "Dumbbell Bicep Curl":[12,12], "Incline Dumbbell Curl":[10,12], "Dumbbell Skullcrusher":[11.5,12],
+  "Dumbbell Lunge":[14,10], "Single-Leg RDL":[11.5,10], "Seated Leg Curl":[35,12], "Single-Leg Calf Raise":[0,15], "Hip Abductor":[65,15]
+};
+const goalTxt = n => { const g = GOAL[n]; if(!g) return "";
+  return g[1]==="s" ? g[0]+" s holds" : g[0]>0 ? fmtKg(g[0])+" kg × "+g[1] : "bodyweight × "+g[1]; };
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
 const fmtKg = n => (Math.round(n*10)/10).toString();
 const fmtDateY = iso => new Date(iso+"T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
@@ -500,7 +512,7 @@ function render(){
         <button class="add" id="add-${sid}" ${db?"":"disabled"}>Add set ${nextSet}</button>
       </form>`;
     return `<section class="card">
-      <div class="top"><div><div class="name">${name}</div><div class="target">${nSets} sets × ${lo}–${hi} ${timed?"seconds":"reps"}${PER_LEG.has(name) ? ` <span class="faint">per leg</span>` : ""}</div></div><span class="chip ${s.cls}">${s.text}${PER_ARM.has(name) && /kg/.test(s.text) ? `<small>per arm</small>` : ""}</span></div>
+      <div class="top"><div><div class="name">${name}</div><div class="target">${nSets} sets × ${lo}–${hi} ${timed?"seconds":"reps"}${PER_LEG.has(name) ? ` <span class="faint">per leg</span>` : ""}</div>${GOAL[name] ? `<div class="target">Goal by 17 Jan: <b>${goalTxt(name)}</b></div>` : ""}</div><span class="chip ${s.cls}">${s.text}${PER_ARM.has(name) && /kg/.test(s.text) ? `<small>per arm</small>` : ""}</span></div>
       <button class="hist" data-pose="${name}" aria-expanded="${posesOpen.has(name)}">${posesOpen.has(name)?"Hide form images":"Show form images"}</button>
       ${posesOpen.has(name)?poseHtml:""}
       <div class="last">${lastTxt}</div>
@@ -528,7 +540,7 @@ function render(){
   }).join("");
   document.getElementById("cards").innerHTML = html;
   /* Rest days: no gym session planned on this date, so hide the exercises unless asked. */
-  const di = dayIdx(date), noGym = di>=0 && di<=27 && !gymOn(date) && !gymAnyway;
+  const di = dayIdx(date), noGym = di>=0 && di<=LAST && !gymOn(date) && !gymAnyway;
   document.getElementById("restGym").hidden = true;   // rest days show nothing below the day plan
   for(const id of ["tabs","cardsbar","cards"]) document.getElementById(id).hidden = noGym;
   if(noGym){
@@ -660,13 +672,18 @@ document.getElementById("tabs").addEventListener("click",e=>{
   render();
 });
 
-/* Daily overview: the 4-week running plan starting Mon 26 Oct 2026, with gym sessions on Mon to Thu. */
+/* Daily overview: the 12-week plan starting Mon 26 Oct 2026 (block 1: weeks 1–4, block 2: weeks 5–12), gym on Mon to Thu. */
 const START = Date.UTC(2026,9,26);
 const dayIdx = iso => Math.round((Date.UTC(+iso.slice(0,4), +iso.slice(5,7)-1, +iso.slice(8,10)) - START)/86400000);
 const isoOf = i => new Date(START + i*86400000).toISOString().slice(0,10);
 const dowOf = i => ((i%7)+7)%7;
 const GYM_BY_DOW = {0:"ua",1:"la",2:"ub",3:"lb"};
-const WEEK_KM = [21,24,26,18];
+const WEEKS = 13, LAST = WEEKS*7 - 1;   // block 1 = weeks 0–3, week 4 (23–29 Nov) = break, block 2 = weeks 5–12
+const WEEK_KM = [21,24,26,18, 0, 20,23,26,15, 26,28,30,23];
+const DELOAD = new Set([3,8,12]);
+const weekLabel = w => w<4 ? `Block 1 · week ${w+1} of 4` : w===4 ? "Break week" : `Block 2 · week ${w-4} of 8`;
+/* Gym days by week when they differ from Mon–Thu: none in the break week, and Christmas week drops Lower B (Christmas Eve). */
+const GYM_WEEK = {4:{}, 8:{0:"ua",1:"la",2:"ub"}};
 const DRILL = " Cadence drill: 2–3 × 5 min at 152 spm.";
 const RUNS = [
   {1:{t:"Easy run + 6 strides",km:"5 km",d:"Under 150 bpm."+DRILL},
@@ -681,11 +698,40 @@ const RUNS = [
    6:{t:"Long run",km:"12 km",d:"Under 150 bpm. Walk breaks are fine."}},
   {1:{t:"Easy run + 6 strides",km:"5 km",d:"Under 150 bpm."+DRILL},
    3:{t:"Benchmark",km:"5 km + 2 km warm-up",d:"5 km at a steady 145 bpm. Note the average pace; your baseline is 6:20–6:30/km."},
-   6:{t:"Long run",km:"8 km",d:"Under 150 bpm."}}
+   6:{t:"Long run",km:"8 km",d:"Under 150 bpm."}},
+  {},   /* week 4: break, 23–29 Nov */
+  /* Block 2 */
+  {1:{t:"Easy run + 6 strides",km:"5 km",d:"Under 150 bpm. First run back after the break, keep it gentle."+DRILL},
+   3:{t:"Fartlek",km:"6 km",d:"10 min easy, 8 × 1 min brisk (about 5:10/km) with 1 min easy, easy to finish.",work:"Run 1 minute brisk, about 5:10 per km, then 1 minute easy. Repeat 8 times."},
+   6:{t:"Long run",km:"9 km",d:"Under 150 bpm the whole way."}},
+  {1:{t:"Easy run + 6 strides",km:"6 km",d:"Under 150 bpm."+DRILL},
+   3:{t:"Tempo",km:"7 km",d:"10 min warm-up, 2 × 8 min at 5:15–5:30/km (165–172 bpm) with 3 min jog, 10 min cool-down.",work:"Run 8 minutes at 5:15–5:30 per km (heart rate about 165–172 bpm), jog easily for 3 minutes, then run another 8 minutes at the same effort."},
+   6:{t:"Long run",km:"10 km",d:"Under 150 bpm the whole way."}},
+  {1:{t:"Easy run + 6 strides",km:"6 km",d:"Under 150 bpm."+DRILL},
+   3:{t:"Intervals",km:"8 km",d:"10 min warm-up, 6 × 800 m at 4:45–4:50/km with 400 m jog, 10 min cool-down.",work:"Run 800 m hard (two laps of a track, or use your watch), then jog 400 m. Repeat 6 times at 4:45–4:50 per km, about 3 min 50 s per 800 m."},
+   5:{t:"Optional easy run",km:"3–4 km",d:"Only if the week has felt comfortable. Under 150 bpm.",opt:true},
+   6:{t:"Long run",km:"12 km",d:"Under 150 bpm. Walk breaks are fine."}},
+  {1:{t:"Benchmark",km:"5 km + 2 km warm-up",d:"5 km at a steady 145 bpm. Expect about 6:15/km; the next test is in week 8."},
+   3:{t:"Optional easy run",km:"4 km",d:"Christmas Eve: only if you fancy it. Under 150 bpm.",opt:true},
+   6:{t:"Long run",km:"8 km",d:"Under 150 bpm. Easy week: enjoy Christmas."}},
+  {1:{t:"Easy run + 6 strides",km:"6 km",d:"Under 150 bpm."+DRILL},
+   3:{t:"Tempo",km:"8 km",d:"10 min warm-up, 3 × 8 min at 5:15–5:30/km with 2 min jog, 10 min cool-down.",work:"Run 8 minutes at 5:15–5:30 per km (heart rate about 165–172 bpm), jog easily for 2 minutes. Do this 3 times."},
+   6:{t:"Long run",km:"12 km",d:"Under 150 bpm. Walk breaks are fine."}},
+  {1:{t:"Easy run + 6 strides",km:"7 km",d:"Under 150 bpm."+DRILL},
+   3:{t:"Intervals",km:"8 km",d:"10 min warm-up, 5 × 1 km at 4:45–4:55/km with 2 min jog, 10 min cool-down.",work:"Run 1 km hard at 4:45–4:55 per km, then jog slowly for 2 minutes. Repeat 5 times."},
+   5:{t:"Optional easy run",km:"4 km",d:"Only if the week has felt comfortable. Under 150 bpm.",opt:true},
+   6:{t:"Long run",km:"13 km",d:"Under 150 bpm. Take water."}},
+  {1:{t:"Easy run + 6 strides",km:"7 km",d:"Under 150 bpm."+DRILL},
+   3:{t:"Tempo",km:"9 km",d:"10 min warm-up, 2 × 15 min at 5:10–5:25/km (165–172 bpm) with 3 min jog, 10 min cool-down.",work:"Run 15 minutes at 5:10–5:25 per km (heart rate about 165–172 bpm), jog easily for 3 minutes, then run another 15 minutes."},
+   5:{t:"Optional easy run",km:"4 km",d:"Only if the week has felt comfortable. Under 150 bpm.",opt:true},
+   6:{t:"Long run",km:"14 km",d:"Under 150 bpm. Take water; walk breaks are fine."}},
+  {1:{t:"Easy run + 6 strides",km:"6 km",d:"Under 150 bpm."+DRILL},
+   3:{t:"Benchmark",km:"5 km + 2 km warm-up",d:"5 km at a steady 145 bpm. Goal: about 6:00–6:05/km, 15–25 s/km quicker than the start."},
+   6:{t:"Long run",km:"10 km",d:"Under 150 bpm. Easy end to the block."}}
 ];
 let RUNDONE = {}, runCol = null;
-const runFor = i => (i>=0 && i<28) ? RUNS[Math.floor(i/7)][dowOf(i)] || null : null;
-const gymFor = i => GYM_BY_DOW[dowOf(i)] || null;
+const runFor = i => (i>=0 && i<=LAST) ? RUNS[Math.floor(i/7)][dowOf(i)] || null : null;
+const gymFor = i => (GYM_WEEK[Math.floor(i/7)] || GYM_BY_DOW)[dowOf(i)] || null;
 function gymDone(iso, key){
   const names = PLAN.find(p=>p.key===key).ex.map(e=>e[0]);
   return names.filter(n=>{ const r=LOG[iso+"_"+slug(n)]; return r && r.sets && r.sets.length; }).length;
@@ -725,19 +771,26 @@ const RUN_GUIDE = {
   "Tempo": {what:"A sustained, 'comfortably hard' effort, harder than an easy run but well below sprinting.",
     why:"Tempo running raises the speed you can hold before you tire quickly. It makes race pace feel easier and helps you hold it for longer.",
     how:[["Warm up", "Jog easily for 10 minutes."],
-      ["The hard part", "Run 10 minutes at 5:15–5:30 per km (heart rate about 165–172 bpm), jog easily for 3 minutes, then run another 10 minutes at the same effort."],
+      ["The hard part", "WORK"],
       ["How it should feel", "You could say a short sentence, but you wouldn't want to. Steady and focused, not straining. If your heart rate goes above 172, ease off a little."],
       ["Cool down", "Jog easily for 10 minutes."]]},
+  "Fartlek": {what:"Easy running with short, brisk bursts mixed in. 'Fartlek' is Swedish for speed play.",
+    why:"It eases you back into faster running after time off, without the strain of a full interval session.",
+    how:[["Warm up", "Jog easily for 10 minutes."],
+      ["The fast part", "WORK"],
+      ["How it should feel", "Brisk, not flat out: you could say a few words. The easy minutes should feel like a normal easy run."],
+      ["Cool down", "Jog easily to finish the distance."]]},
   "Benchmark": {what:"A fitness check, not a race. You'll run at a fixed heart rate and see what pace that gives you.",
     why:"If your aerobic base is improving, you'll run faster at the same heart rate. This shows whether the easy running is working.",
     how:[["Warm up", "Jog easily for 2 km."],
       ["The test", "Run 5 km keeping your heart rate as steady as you can at around 145 bpm. Speed up or slow down to hold it there."],
-      ["Record it", "Note the average pace for the 5 km. Your starting point is 6:20–6:30 per km. Getting 10–20 seconds per km faster over the next couple of months is a great result."],
+      ["Record it", "Note the average pace for the 5 km. Your starting point is 6:20–6:30 per km. Expect about 6:15 at Christmas and 6:00–6:05 by late January."],
       ["Keep it fair", "Use a flat route and, if you can, similar weather and time of day each time you repeat the test, so results compare like for like."]]}
 };
 function runGuide(r, week){
   const g = RUN_GUIDE[r.t]; if(!g) return "";
-  const work = r.t!=="Intervals" ? "" : week===2
+  const work = r.work ? r.work : r.t==="Tempo" ? "Run 10 minutes at 5:15–5:30 per km (heart rate about 165–172 bpm), jog easily for 3 minutes, then run another 10 minutes at the same effort."
+    : r.t!=="Intervals" ? "" : week===2
     ? "Run 800 m hard (two laps of a running track, or use your watch), then jog 400 m to recover. Repeat 6 times. Aim for 4:45–4:50 per km, so each 800 m takes about 3 minutes 50 seconds."
     : "Run hard for 3 minutes at 4:50–5:00 per km, then jog slowly for 2 minutes. Repeat 5 times.";
   const items = g.how.map(([k,v]) => `<li><b>${k}:</b> ${v==="WORK"?work:v}</li>`).join("");
@@ -747,8 +800,8 @@ const guideOpen = new Set();
 let missedOpen = false, missedDayOpen = true, gymAnyway = false;
 let planOpen = (() => { try { return localStorage.getItem("fp.planOpen") !== "0"; } catch(_) { return true; } })();
 let CHANGES = {}, chgCol = null, pendingCant = null, lastMsg = "";
-const HARD = new Set(["Intervals","Tempo","Benchmark"]);
-const BASE = (()=>{ const out=[]; for(let i=0;i<28;i++){ const iso=isoOf(i), r=runFor(i), g=gymFor(i), w=Math.floor(i/7);
+const HARD = new Set(["Intervals","Tempo","Benchmark","Fartlek"]);
+const BASE = (()=>{ const out=[]; for(let i=0;i<=LAST;i++){ const iso=isoOf(i), r=runFor(i), g=gymFor(i), w=Math.floor(i/7);
   if(r) out.push({id:iso+"_run", orig:iso, type:"run", run:r, week:w});
   if(g) out.push({id:iso+"_gym", orig:iso, type:"gym", gym:g, week:w}); } return out; })();
 const isHard = x => x.type==="run" && HARD.has(x.run.t);
@@ -763,7 +816,7 @@ function schedule(changes = CHANGES){
 }
 const sessDone = x => x.date && (x.type==="run" ? !!RUNDONE[x.date] : gymDone(x.date, x.gym) > 0);
 function fits(sched, s, iso){
-  const i = dayIdx(iso); if(i<0 || i>27) return false;
+  const i = dayIdx(iso); if(i<0 || i>LAST) return false;
   const at = k => sched.filter(x => x.id!==s.id && x.date===isoOf(k));
   const here = at(i), prev = at(i-1), next = at(i+1);
   if(here.some(x => x.type===s.type)) return false;
@@ -774,7 +827,7 @@ function fits(sched, s, iso){
 }
 function findMove(s, sched){
   const from = dayIdx(s.date), start = Math.max(from+1, dayIdx(today()));
-  const wEnd = Math.floor(from/7)*7 + 6, end = Math.min(isLong(s) ? wEnd+1 : wEnd, 27);
+  const wEnd = Math.floor(from/7)*7 + 6, end = Math.min(isLong(s) ? wEnd+1 : wEnd, LAST);
   const partner = isHard(s) ? sched.find(x => x.date===s.date && isLower(x) && !sessDone(x)) : null;
   for(const together of partner ? [true,false] : [false]){
     for(let k=start; k<=end; k++){
@@ -804,7 +857,7 @@ function undoChange(id){
 }
 function safeDays(s, sched){
   const todayI = dayIdx(today()), cur = dayIdx(s.date), wS = cur - dowOf(cur);
-  const end = Math.min(isLong(s) ? wS+7 : wS+6, 27), out = [];
+  const end = Math.min(isLong(s) ? wS+7 : wS+6, LAST), out = [];
   for(let k=Math.max(todayI, wS, 0); k<=end; k++){ const iso=isoOf(k); if(k!==cur && fits(sched, s, iso)) out.push(iso); }
   return out;
 }
@@ -862,7 +915,7 @@ function renderToday(){
   const el = document.getElementById("today");
   const date = dayInput.value||today(), i = dayIdx(date), now = today();
   const sched = schedule();
-  const base = i<0 ? 0 : i>27 ? 21 : i - dowOf(i);
+  const base = i<0 ? 0 : i>LAST ? LAST-6 : i - dowOf(i);
   const days = [...Array(7)].map((_,k)=>base+k);
   const strip = days.map(k=>{
     const iso=isoOf(k), list=sched.filter(x=>x.date===iso);
@@ -877,12 +930,12 @@ function renderToday(){
   if(i<0){
     head = `<div class="wk">Starts Mon 26 Oct</div>`;
     body = `<p class="planmsg">Your 4-week plan starts on Monday 26 October. Tap a day above to preview it.</p>`;
-  } else if(i>27){
+  } else if(i>LAST){
     head = `<div class="wk">Plan complete</div>`;
-    body = `<p class="planmsg">The 4-week block ended on 22 November. Repeat it from week 1 at about 24 km, adding 1–2 km to the long run, and redo the 145 bpm benchmark every 4 weeks.</p>`;
+    body = `<p class="planmsg">The 12-week plan ended on 24 January. Export your log and ask Claude to review it and plan the next block.</p>`;
   } else {
     const w=Math.floor(i/7);
-    head = `<div class="wk">Week ${w+1} of 4 · about ${WEEK_KM[w]} km</div>`;
+    head = `<div class="wk">${weekLabel(w)}${DELOAD.has(w)?" · easy week":""}${WEEK_KM[w]?" · about "+WEEK_KM[w]+" km":""}</div>`;
     const list = sched.filter(x=>x.date===date).sort((a,b)=>a.type==="run"?-1:1);
     const gone = sched.filter(x=>x.orig===date && x.date!==date);
     const times = timesFor(date, list);
@@ -906,8 +959,8 @@ function renderToday(){
       const sess=PLAN.find(p=>p.key===x.gym), n=gymDone(date,x.gym), tot=sess.ex.length;
       const run = list.find(y=>y.type==="run");
       let note = run ? "At least 6 hours after the run. Short on time? Run first, then lift straight after." : "No run today, so any time works.";
-      if(x.week===3) note = "Deload week: same weights, half the sets. " + note;
-      if(run && run.run.t==="Benchmark" && x.gym==="lb") note = "Benchmark day: skip it, or do only the calf raises.";
+      if(DELOAD.has(x.week)) note = "Deload week: same weights, half the sets. " + note;
+      if(run && run.run.t==="Benchmark" && isLower(x)) note = "Benchmark day: run first, then do this as a deload (half the sets) at least 6 hours later, or skip it.";
       return `<div class="row"><div class="k"><b>${times[x.id]}</b><span>Gym</span></div>
         <div><div class="t">${sess.label} · ${n} of ${tot} lifts logged</div><div class="d">${note}</div>${from}${cant}</div>
         <button class="mini ${n===tot?"on":""}" data-open="${x.gym}">${n===tot?"Done ✓":"Open"}</button></div>`;
@@ -1032,7 +1085,7 @@ function renderWeekStats(){
   const el = document.getElementById("wstats"); if(!el) return;
   const i = dayIdx(dayInput.value||today()), wS = i - dowOf(i), wE = wS + 6;
   const inWeek = iso => { const k = dayIdx(iso); return k>=wS && k<=wE; };
-  const inPlan = wS>=0 && wS<=27;
+  const inPlan = wS>=0 && wS<=LAST;
   const sched = schedule();
   const kmDone = sched.filter(x => x.type==="run" && x.date && inWeek(x.date) && RUNDONE[x.date]).reduce((a,x)=>a+kmOf(x.run),0);
   const kmTarget = BASE.filter(b => b.type==="run" && !b.run.opt && inWeek(b.orig)).reduce((a,b)=>a+kmOf(b.run),0);
