@@ -61,7 +61,7 @@ label.date{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(-
 #wkHome:not(:disabled){color:var(--accent-text);border-color:var(--accent)}
 input{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}
 input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px}
+.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px}
 .tab{font:inherit;font-weight:600;font-size:14px;padding:8px 4px;border-radius:9px;border:0;background:none;color:var(--ink);cursor:pointer;line-height:1.2}
 .tab small{display:block;font-weight:400;font-size:11px;color:var(--muted)}
 .tab[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
@@ -341,18 +341,22 @@ const START_KG = {
   "Dumbbell Skullcrusher":[7.5,"your recent skullcrushers"], "Dumbbell Lunge":[10,"your recent lunges"],
   "Single-Leg RDL":[7.5,"your recent single-leg RDLs"], "Seated Leg Curl":[25,"your recent leg curls"],
   "Cable Crunch":[20,"a moderate cable stack weight; your abs should be doing the work, not your arms"],
-  "Hanging Knee Raise":[0,"bodyweight is plenty to start"], "Pallof Press":[10,"a light cable weight, since the challenge is resisting the twist"],
+  "Hanging Knee Raise":[0,"bodyweight is plenty to start"], "Ab Wheel Rollout":[0,"bodyweight, from your knees"],
+  "Dead Bug":[0,"bodyweight is plenty to start"], "Pallof Press":[10,"a light cable weight, since the challenge is resisting the twist"],
   "Single-Leg Calf Raise":[0,"bodyweight is plenty to start"], "Hip Abductor":[55,"your recent abductor sessions"]
 };
 /* Lifts where the weight is per dumbbell, one in each hand (or one arm at a time). */
 const PER_ARM = new Set(["Dumbbell Row","Dumbbell Shoulder Press","Hammer Curl","Dumbbell Bench Press","Dumbbell Bicep Curl",
   "Incline Dumbbell Curl","Dumbbell Skullcrusher","Dumbbell Lunge","Single-Leg RDL"]);
 /* Lifts done one leg at a time: the rep target is for each leg. */
-const PER_SIDE = new Set(["Pallof Press"]);
+const PER_SIDE = new Set(["Pallof Press","Side Plank","Dead Bug"]);
 /* Core lifts with no form images: a short written cue instead. */
 const FORM_TIP = {
   "Cable Crunch":"Kneel facing a high cable with a rope by your head. Curl your ribs down towards your hips, rounding your back, and pause at the bottom. Keep your hips still: it's a crunch, not a bow.",
   "Hanging Knee Raise":"Hang from a bar (or use the dip/captain's-chair station). Curl your knees up towards your chest by tilting your pelvis, lower slowly, no swinging. Once 3 × 15 is easy, straighten your legs or hold a light dumbbell between your feet.",
+  "Ab Wheel Rollout":"Kneel holding the wheel under your shoulders. Brace as if about to be punched, then roll forward only as far as you can without your lower back sagging, and pull back with your abs. Go a little further each week; once 3 × 10 is easy, start from your toes.",
+  "Side Plank":"Lie on your side, elbow under your shoulder, feet stacked. Lift your hips so your body is one straight line and hold. Do one side, then turn over for the other: the timer is for each side.",
+  "Dead Bug":"Lie on your back, arms up and knees bent at 90°. Press your lower back into the floor, then slowly lower the opposite arm and leg towards the floor and back. Alternate sides; the reps are per side. If your back lifts off the floor, shorten the reach.",
   "Pallof Press":"Stand side-on to a cable at chest height, hands at your chest. Press straight out, hold 2 seconds, bring it back, and don't let the cable twist you. Do all reps, then turn round for the other side."
 };
 const PER_LEG = new Set(["Dumbbell Lunge","Single-Leg RDL","Single-Leg Calf Raise"]);
@@ -366,6 +370,9 @@ const PLAN = [
   {key:"lb", label:"Lower B + Core", day:"Thu", ex:[
     ["Dumbbell Lunge",3,8,10,2],["Single-Leg RDL",3,8,10,2],["Single-Leg Calf Raise",3,12,15,2],
     ["Cable Crunch",3,10,15,2.5],["Hanging Knee Raise",3,10,15,2],["Pallof Press",3,10,12,2.5]]},
+  {key:"core", label:"Core", day:"Thu", ex:[
+    ["Cable Crunch",4,10,15,2.5],["Hanging Knee Raise",3,10,15,2],["Ab Wheel Rollout",3,6,10,2],
+    ["Pallof Press",3,10,12,2.5],["Side Plank",3,30,45,5,"time"],["Dead Bug",3,8,12,2]]},
 ];
 /* Block 2 (30 Nov – 24 Jan): where each lift should be by the end of week 11 if the plan goes well.
    [goal weight, goal reps]. The day-to-day suggestion still comes from your last session. */
@@ -376,7 +383,8 @@ const GOAL = {
   "Lat Pulldown":[30,12], "Cable Row":[32.5,10], "Dumbbell Bench Press":[20,12], "Cable Face Pull":[21,15],
   "Dumbbell Bicep Curl":[12,12], "Incline Dumbbell Curl":[10,12], "Dumbbell Skullcrusher":[11.5,12],
   "Dumbbell Lunge":[14,10], "Single-Leg RDL":[11.5,10], "Seated Leg Curl":[35,12], "Single-Leg Calf Raise":[0,15], "Hip Abductor":[65,15],
-  "Cable Crunch":[27.5,15], "Hanging Knee Raise":[0,15], "Pallof Press":[15,12]
+  "Cable Crunch":[27.5,15], "Hanging Knee Raise":[0,15], "Pallof Press":[15,12],
+  "Ab Wheel Rollout":[0,10], "Side Plank":[45,"s"], "Dead Bug":[0,12]
 };
 const goalTxt = n => { const g = GOAL[n]; if(!g) return "";
   return g[1]==="s" ? g[0]+" s holds" : g[0]>0 ? fmtKg(g[0])+" kg × "+g[1] : "bodyweight × "+g[1]; };
@@ -572,7 +580,7 @@ const READY = 5000;
 const REST = {"Machine Bench Press":90,"Dumbbell Row":90,"Dumbbell Shoulder Press":90,"Machine Fly":60,"Cable Tricep Pushdown":60,"Hammer Curl":60,
   "Leg Press":120,"Romanian Deadlift":120,"Dumbbell Hip Thrust":90,"Seated Calf Press":60,"Plank":60,
   "Lat Pulldown":90,"Cable Row":90,"Dumbbell Bench Press":90,"Cable Face Pull":60,"Dumbbell Bicep Curl":60,"Incline Dumbbell Curl":60,"Dumbbell Skullcrusher":60,
-  "Dumbbell Lunge":90,"Single-Leg RDL":90,"Seated Leg Curl":60,"Single-Leg Calf Raise":45,"Hip Abductor":60,"Cable Crunch":60,"Hanging Knee Raise":60,"Pallof Press":45};
+  "Dumbbell Lunge":90,"Single-Leg RDL":90,"Seated Leg Curl":60,"Single-Leg Calf Raise":45,"Hip Abductor":60,"Cable Crunch":60,"Hanging Knee Raise":60,"Pallof Press":45,"Ab Wheel Rollout":60,"Side Plank":30,"Dead Bug":45};
 let RT = null, rtWake = null, rtIv = null;
 try{ const saved = JSON.parse(localStorage.getItem("fp.rest")||"null"); if(saved && saved.end > Date.now()) RT = saved; }catch(_){}
 function rtSave(){ try{ RT ? localStorage.setItem("fp.rest", JSON.stringify(RT)) : localStorage.removeItem("fp.rest"); }catch(_){} }
@@ -694,7 +702,8 @@ const WEEK_KM = [21,24,26,18, 0, 20,23,26,15, 26,28,30,23];
 const DELOAD = new Set([3,8,12]);
 const weekLabel = w => w<4 ? `Block 1 · week ${w+1} of 4` : w===4 ? "Break week" : `Block 2 · week ${w-4} of 8`;
 /* Gym days by week when they differ from Mon–Thu: none in the break week, and Christmas week drops Lower B (Christmas Eve). */
-const GYM_WEEK = {4:{}, 8:{0:"ua",1:"la",2:"ub"}};
+const CORE_WEEK = {0:"ua",1:"la",2:"ub",3:"core"};
+const GYM_WEEK = {4:{}, 6:CORE_WEEK, 8:{0:"ua",1:"la",2:"ub"}, 10:CORE_WEEK, 12:CORE_WEEK};
 const DRILL = " Cadence drill: 2–3 × 5 min at 152 spm.";
 const RUNS = [
   {1:{t:"Easy run + 6 strides",km:"5 km",d:"Under 150 bpm."+DRILL},
