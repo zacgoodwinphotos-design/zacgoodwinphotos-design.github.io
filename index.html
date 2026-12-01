@@ -340,12 +340,21 @@ const START_KG = {
   "Dumbbell Bicep Curl":[10,"your recent curls"], "Incline Dumbbell Curl":[8,"about 80% of your 10 kg standing curl, since the incline makes it harder"],
   "Dumbbell Skullcrusher":[7.5,"your recent skullcrushers"], "Dumbbell Lunge":[10,"your recent lunges"],
   "Single-Leg RDL":[7.5,"your recent single-leg RDLs"], "Seated Leg Curl":[25,"your recent leg curls"],
+  "Cable Crunch":[20,"a moderate cable stack weight; your abs should be doing the work, not your arms"],
+  "Hanging Knee Raise":[0,"bodyweight is plenty to start"], "Pallof Press":[10,"a light cable weight, since the challenge is resisting the twist"],
   "Single-Leg Calf Raise":[0,"bodyweight is plenty to start"], "Hip Abductor":[55,"your recent abductor sessions"]
 };
 /* Lifts where the weight is per dumbbell, one in each hand (or one arm at a time). */
 const PER_ARM = new Set(["Dumbbell Row","Dumbbell Shoulder Press","Hammer Curl","Dumbbell Bench Press","Dumbbell Bicep Curl",
   "Incline Dumbbell Curl","Dumbbell Skullcrusher","Dumbbell Lunge","Single-Leg RDL"]);
 /* Lifts done one leg at a time: the rep target is for each leg. */
+const PER_SIDE = new Set(["Pallof Press"]);
+/* Core lifts with no form images: a short written cue instead. */
+const FORM_TIP = {
+  "Cable Crunch":"Kneel facing a high cable with a rope by your head. Curl your ribs down towards your hips, rounding your back, and pause at the bottom. Keep your hips still: it's a crunch, not a bow.",
+  "Hanging Knee Raise":"Hang from a bar (or use the dip/captain's-chair station). Curl your knees up towards your chest by tilting your pelvis, lower slowly, no swinging. Once 3 × 15 is easy, straighten your legs or hold a light dumbbell between your feet.",
+  "Pallof Press":"Stand side-on to a cable at chest height, hands at your chest. Press straight out, hold 2 seconds, bring it back, and don't let the cable twist you. Do all reps, then turn round for the other side."
+};
 const PER_LEG = new Set(["Dumbbell Lunge","Single-Leg RDL","Single-Leg Calf Raise"]);
 const PLAN = [
   {key:"ua", label:"Upper A", day:"Mon", ex:[
@@ -354,8 +363,9 @@ const PLAN = [
     ["Leg Press",4,8,10,5],["Romanian Deadlift",3,8,10,2.5],["Dumbbell Hip Thrust",3,10,12,2],["Seated Calf Press",3,12,15,5],["Plank",3,75,90,5,"time"]]},
   {key:"ub", label:"Upper B", day:"Wed", ex:[
     ["Lat Pulldown",4,10,12,2.5],["Cable Row",4,8,10,2.5],["Dumbbell Bench Press",3,10,12,2],["Cable Face Pull",3,12,15,2.5],["Dumbbell Bicep Curl",3,10,12,2],["Incline Dumbbell Curl",3,10,12,2],["Dumbbell Skullcrusher",3,10,12,2]]},
-  {key:"lb", label:"Lower B", day:"Thu", ex:[
-    ["Dumbbell Lunge",3,8,10,2],["Single-Leg RDL",3,8,10,2],["Seated Leg Curl",3,10,12,2.5],["Single-Leg Calf Raise",3,12,15,2],["Hip Abductor",3,12,15,5]]},
+  {key:"lb", label:"Lower B + Core", day:"Thu", ex:[
+    ["Dumbbell Lunge",3,8,10,2],["Single-Leg RDL",3,8,10,2],["Single-Leg Calf Raise",3,12,15,2],
+    ["Cable Crunch",3,10,15,2.5],["Hanging Knee Raise",3,10,15,2],["Pallof Press",3,10,12,2.5]]},
 ];
 /* Block 2 (30 Nov – 24 Jan): where each lift should be by the end of week 11 if the plan goes well.
    [goal weight, goal reps]. The day-to-day suggestion still comes from your last session. */
@@ -365,7 +375,8 @@ const GOAL = {
   "Leg Press":[98,10], "Romanian Deadlift":[47.5,10], "Dumbbell Hip Thrust":[24,12], "Seated Calf Press":[38,15], "Plank":[90,"s"],
   "Lat Pulldown":[30,12], "Cable Row":[32.5,10], "Dumbbell Bench Press":[20,12], "Cable Face Pull":[21,15],
   "Dumbbell Bicep Curl":[12,12], "Incline Dumbbell Curl":[10,12], "Dumbbell Skullcrusher":[11.5,12],
-  "Dumbbell Lunge":[14,10], "Single-Leg RDL":[11.5,10], "Seated Leg Curl":[35,12], "Single-Leg Calf Raise":[0,15], "Hip Abductor":[65,15]
+  "Dumbbell Lunge":[14,10], "Single-Leg RDL":[11.5,10], "Seated Leg Curl":[35,12], "Single-Leg Calf Raise":[0,15], "Hip Abductor":[65,15],
+  "Cable Crunch":[27.5,15], "Hanging Knee Raise":[0,15], "Pallof Press":[15,12]
 };
 const goalTxt = n => { const g = GOAL[n]; if(!g) return "";
   return g[1]==="s" ? g[0]+" s holds" : g[0]>0 ? fmtKg(g[0])+" kg × "+g[1] : "bodyweight × "+g[1]; };
@@ -512,9 +523,9 @@ function render(){
         <button class="add" id="add-${sid}" ${db?"":"disabled"}>Add set ${nextSet}</button>
       </form>`;
     return `<section class="card">
-      <div class="top"><div><div class="name">${name}</div><div class="target">${nSets} sets × ${lo}–${hi} ${timed?"seconds":"reps"}${PER_LEG.has(name) ? ` <span class="faint">per leg</span>` : ""}</div>${GOAL[name] ? `<div class="target">Goal by 17 Jan: <b>${goalTxt(name)}</b></div>` : ""}</div><span class="chip ${s.cls}">${s.text}${PER_ARM.has(name) && /kg/.test(s.text) ? `<small>per arm</small>` : ""}</span></div>
-      <button class="hist" data-pose="${name}" aria-expanded="${posesOpen.has(name)}">${posesOpen.has(name)?"Hide form images":"Show form images"}</button>
-      ${posesOpen.has(name)?poseHtml:""}
+      <div class="top"><div><div class="name">${name}</div><div class="target">${nSets} sets × ${lo}–${hi} ${timed?"seconds":"reps"}${PER_LEG.has(name) ? ` <span class="faint">per leg</span>` : PER_SIDE.has(name) ? ` <span class="faint">per side</span>` : ""}</div>${GOAL[name] ? `<div class="target">Goal by 17 Jan: <b>${goalTxt(name)}</b></div>` : ""}</div><span class="chip ${s.cls}">${s.text}${PER_ARM.has(name) && /kg/.test(s.text) ? `<small>per arm</small>` : ""}</span></div>
+      <button class="hist" data-pose="${name}" aria-expanded="${posesOpen.has(name)}">${FORM_TIP[name] ? (posesOpen.has(name)?"Hide how to do it":"How to do it") : (posesOpen.has(name)?"Hide form images":"Show form images")}</button>
+      ${posesOpen.has(name) ? (FORM_TIP[name] ? `<p class="posenote">${FORM_TIP[name]}</p>` : poseHtml) : ""}
       <div class="last">${lastTxt}</div>
       ${todayRec?.sets?.length ? (()=>{
         const list = todayRec.sets, done = list.length, hits = list.filter(hitOf).length, isOpen = setsOpen.has(name);
@@ -561,7 +572,7 @@ const READY = 5000;
 const REST = {"Machine Bench Press":90,"Dumbbell Row":90,"Dumbbell Shoulder Press":90,"Machine Fly":60,"Cable Tricep Pushdown":60,"Hammer Curl":60,
   "Leg Press":120,"Romanian Deadlift":120,"Dumbbell Hip Thrust":90,"Seated Calf Press":60,"Plank":60,
   "Lat Pulldown":90,"Cable Row":90,"Dumbbell Bench Press":90,"Cable Face Pull":60,"Dumbbell Bicep Curl":60,"Incline Dumbbell Curl":60,"Dumbbell Skullcrusher":60,
-  "Dumbbell Lunge":90,"Single-Leg RDL":90,"Seated Leg Curl":60,"Single-Leg Calf Raise":45,"Hip Abductor":60};
+  "Dumbbell Lunge":90,"Single-Leg RDL":90,"Seated Leg Curl":60,"Single-Leg Calf Raise":45,"Hip Abductor":60,"Cable Crunch":60,"Hanging Knee Raise":60,"Pallof Press":45};
 let RT = null, rtWake = null, rtIv = null;
 try{ const saved = JSON.parse(localStorage.getItem("fp.rest")||"null"); if(saved && saved.end > Date.now()) RT = saved; }catch(_){}
 function rtSave(){ try{ RT ? localStorage.setItem("fp.rest", JSON.stringify(RT)) : localStorage.removeItem("fp.rest"); }catch(_){} }
