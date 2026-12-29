@@ -144,6 +144,8 @@ th{font-weight:500;color:var(--muted);font-size:12px;border-top:0}
 .planmsg{font-size:14px;color:var(--muted)}
 .poses{display:grid;grid-template-columns:repeat(2,minmax(0,150px));gap:8px}
 .poses.one{grid-template-columns:minmax(0,150px)}
+.poses.small{grid-template-columns:repeat(2,minmax(0,110px));margin-top:6px}.poses.small.one{grid-template-columns:minmax(0,110px)}
+.coreul{gap:12px!important}
 .poses figure{margin:0;position:relative;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
 .poses img{display:block;width:100%;height:auto;aspect-ratio:1/1;max-width:100%}
 .poses figcaption{position:absolute;left:6px;bottom:6px;font-size:11px;font-weight:600;background:var(--surface);color:var(--ink);padding:1px 7px;border-radius:999px}
@@ -349,13 +351,15 @@ const START_KG = {
 const PER_ARM = new Set(["Dumbbell Row","Dumbbell Shoulder Press","Hammer Curl","Dumbbell Bench Press","Dumbbell Bicep Curl",
   "Incline Dumbbell Curl","Dumbbell Skullcrusher","Dumbbell Lunge","Single-Leg RDL"]);
 /* Lifts done one leg at a time: the rep target is for each leg. */
+/* Exercises shown with a single "hold" image instead of start and finish. */
+const HOLD_POSE = new Set(["plank","side-plank","hollow-hold"]);
 const PER_SIDE = new Set(["Pallof Press","Side Plank","Dead Bug"]);
 /* Core lifts with no form images: a short written cue instead. */
 const FORM_TIP = {
   "Cable Crunch":"Kneel facing a high cable with a rope by your head. Curl your ribs down towards your hips, rounding your back, and pause at the bottom. Keep your hips still: it's a crunch, not a bow.",
   "Hanging Knee Raise":"Hang from a bar (or use the dip/captain's-chair station). Curl your knees up towards your chest by tilting your pelvis, lower slowly, no swinging. Once 3 × 15 is easy, straighten your legs or hold a light dumbbell between your feet.",
   "Ab Wheel Rollout":"Kneel holding the wheel under your shoulders. Brace as if about to be punched, then roll forward only as far as you can without your lower back sagging, and pull back with your abs. Go a little further each week; once 3 × 10 is easy, start from your toes.",
-  "Side Plank":"Lie on your side, elbow under your shoulder, feet stacked. Lift your hips so your body is one straight line and hold. Do one side, then turn over for the other: the timer is for each side.",
+  "Side Plank":"Lie on your side, elbow (or hand, as pictured) under your shoulder, feet stacked. Lift your hips so your body is one straight line and hold. Do one side, then turn over for the other: the timer is for each side.",
   "Dead Bug":"Lie on your back, arms up and knees bent at 90°. Press your lower back into the floor, then slowly lower the opposite arm and leg towards the floor and back. Alternate sides; the reps are per side. If your back lifts off the floor, shorten the reach.",
   "Pallof Press":"Stand side-on to a cable at chest height, hands at your chest. Press straight out, hold 2 seconds, bring it back, and don't let the cable twist you. Do all reps, then turn round for the other side."
 };
@@ -516,7 +520,7 @@ function render(){
     const table = isOpen ? `<table><tr><th>Date</th><th>Sets</th><th>${timed?"Best":"Top"}</th></tr>${hist.slice(-8).reverse().map(r=>`<tr><td>${fmtDate(r.date)}</td><td>${r.sets.map(setTxt).join(", ")}</td><td>${fmtKg(topOf(r,timed))}${timed?" s":" kg"}</td></tr>`).join("")}</table>` : "";
     const sid = slug(name);
     const nextSet = (todayRec?.sets?.length||0)+1;
-    const poses = sid==="plank" ? [["main","Hold"]] : [["start","Start"],["peak","Finish"]];
+    const poses = HOLD_POSE.has(sid) ? [["main","Hold"]] : [["start","Start"],["peak","Finish"]];
     const poseHtml = `<div class="poses ${poses.length===1?"one":""}">${poses.map(([p,l])=>`<figure><img src="img/${sid}-${p}.webp" width="512" height="512" loading="lazy" alt="${name}, ${l.toLowerCase()} position"><figcaption>${l}</figcaption></figure>`).join("")}</div>${sid==="machine-bench-press"?'<div class="posenote">Shown with a barbell; the machine follows the same pressing path.</div>':""}`;
     const running = T && T.ex===name;
     const entry = timed ? `<div class="timer" id="timer-${sid}">
@@ -532,8 +536,8 @@ function render(){
       </form>`;
     return `<section class="card">
       <div class="top"><div><div class="name">${name}</div><div class="target">${nSets} sets × ${lo}–${hi} ${timed?"seconds":"reps"}${PER_LEG.has(name) ? ` <span class="faint">per leg</span>` : PER_SIDE.has(name) ? ` <span class="faint">per side</span>` : ""}</div>${GOAL[name] ? `<div class="target">Goal by 17 Jan: <b>${goalTxt(name)}</b></div>` : ""}</div><span class="chip ${s.cls}">${s.text}${PER_ARM.has(name) && /kg/.test(s.text) ? `<small>per arm</small>` : ""}</span></div>
-      <button class="hist" data-pose="${name}" aria-expanded="${posesOpen.has(name)}">${FORM_TIP[name] ? (posesOpen.has(name)?"Hide how to do it":"How to do it") : (posesOpen.has(name)?"Hide form images":"Show form images")}</button>
-      ${posesOpen.has(name) ? (FORM_TIP[name] ? `<p class="posenote">${FORM_TIP[name]}</p>` : poseHtml) : ""}
+      <button class="hist" data-pose="${name}" aria-expanded="${posesOpen.has(name)}">${posesOpen.has(name)?"Hide form images":"Show form images"}</button>
+      ${posesOpen.has(name) ? poseHtml + (FORM_TIP[name] ? `<p class="posenote">${FORM_TIP[name]}</p>` : "") : ""}
       <div class="last">${lastTxt}</div>
       ${todayRec?.sets?.length ? (()=>{
         const list = todayRec.sets, done = list.length, hits = list.filter(hitOf).length, isOpen = setsOpen.has(name);
@@ -775,7 +779,9 @@ const coreDay = iso => { const i = dayIdx(iso); if(i < 35 || i > LAST) return nu
 function coreGuide(c){
   return `<div class="guide"><p><b>What it is:</b> a short bodyweight core circuit you can do at home. Do each exercise once, rest 30 seconds, then repeat the circuit${c.rounds===2?" (2 rounds)":" (1 round this easy week)"}.</p>
     <p><b>Why:</b> a little core work most days builds the muscle under your abs and helps your running posture. It's light enough that it won't get in the way of your gym sessions.</p>
-    <ul>${c.items.map(([n,v,u])=>`<li><b>${n}, ${v} ${u}:</b> ${CORE_HOW[n]}</li>`).join("")}</ul>
+    <ul class="coreul">${c.items.map(([n,v,u])=>{ const sid = slug(n);
+      const ps = HOLD_POSE.has(sid) ? ["main"] : ["start","peak"];
+      return `<li><b>${n}, ${v} ${u}:</b> ${CORE_HOW[n]}<div class="poses ${ps.length===1?"one":""} small">${ps.map(p=>`<figure><img src="img/${sid}-${p}.webp" width="512" height="512" loading="lazy" alt="${n}, ${p==="peak"?"finish":p==="main"?"hold":"start"} position"><figcaption>${p==="peak"?"Finish":p==="main"?"Hold":"Start"}</figcaption></figure>`).join("")}</div></li>`; }).join("")}</ul>
     <p>From 11 January the targets go up by 2 reps or 5 seconds. Any time of day works; before bed or straight after a run is easy to stick to.</p></div>`;
 }
 const runFor = i => (i>=0 && i<=LAST) ? RUNS[Math.floor(i/7)][dowOf(i)] || null : null;
