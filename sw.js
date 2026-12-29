@@ -51,7 +51,27 @@ const ASSETS = [
  "img/single-leg-calf-raise-peak.webp",
  "img/single-leg-calf-raise-start.webp",
  "img/single-leg-rdl-peak.webp",
- "img/single-leg-rdl-start.webp"
+ "img/single-leg-rdl-start.webp",
+ "img/ab-wheel-rollout-peak.webp",
+ "img/ab-wheel-rollout-start.webp",
+ "img/bicycle-crunch-peak.webp",
+ "img/bicycle-crunch-start.webp",
+ "img/bird-dog-peak.webp",
+ "img/bird-dog-start.webp",
+ "img/cable-crunch-peak.webp",
+ "img/cable-crunch-start.webp",
+ "img/dead-bug-peak.webp",
+ "img/dead-bug-start.webp",
+ "img/hanging-knee-raise-peak.webp",
+ "img/hanging-knee-raise-start.webp",
+ "img/hollow-hold-main.webp",
+ "img/mountain-climbers-peak.webp",
+ "img/mountain-climbers-start.webp",
+ "img/pallof-press-peak.webp",
+ "img/pallof-press-start.webp",
+ "img/reverse-crunch-peak.webp",
+ "img/reverse-crunch-start.webp",
+ "img/side-plank-main.webp"
 ];
 self.addEventListener("install", e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
