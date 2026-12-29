@@ -750,6 +750,34 @@ const RUNS = [
    6:{t:"Long run",km:"10 km",d:"Under 150 bpm. Easy end to the block."}}
 ];
 let RUNDONE = {}, runCol = null;
+/* Daily core: 8–10 minutes of bodyweight core work every day of block 2, at home, no kit.
+   Two routines alternate by day. Starts 29 Dec; from 11 Jan add 2 reps and 5 s. Easy weeks: one round. Days with the Core gym session skip it.
+   Ticks are stored with the runs as "core-YYYY-MM-DD". */
+const DAILY_CORE = {
+  A:[["Dead bug",10,"reps per side"],["Side plank",25,"s per side"],["Reverse crunch",12,"reps"],["Hollow hold",20,"s"]],
+  B:[["Bird dog",10,"reps per side"],["Plank",40,"s"],["Bicycle crunch",12,"reps per side"],["Mountain climbers",25,"s"]]
+};
+const CORE_HOW = {
+  "Dead bug":"On your back, arms up, knees over hips. Press your lower back into the floor and slowly lower the opposite arm and leg.",
+  "Side plank":"Elbow under shoulder, body in a straight line, hips up. Both sides.",
+  "Reverse crunch":"On your back, knees bent. Curl your hips off the floor towards your ribs, lower slowly. No swinging.",
+  "Hollow hold":"On your back, lower back pressed down, shoulders and legs just off the floor. Bend your knees to make it easier.",
+  "Bird dog":"On hands and knees, reach the opposite arm and leg out long, pause 2 seconds, return. Keep your hips level.",
+  "Plank":"Forearms down, body in a straight line, squeeze your glutes.",
+  "Bicycle crunch":"On your back, bring each elbow towards the opposite knee, slowly. Count each side.",
+  "Mountain climbers":"Hands under shoulders, drive your knees towards your chest one at a time, steady pace, hips low."
+};
+const coreDay = iso => { const i = dayIdx(iso); if(i < 35 || i > LAST) return null;
+  const w = Math.floor(i/7);
+  if(gymOn(iso) === "core") return {skip:true};
+  const lvl = Math.max(0, Math.floor((w-9)/2)), easy = DELOAD.has(w), key = i % 2 ? "B" : "A";
+  return {key, rounds: easy ? 1 : 2, items: DAILY_CORE[key].map(([n,v,u]) => [n, v + (u.includes("s") && !u.includes("reps") ? 5*lvl : 2*lvl), u])}; };
+function coreGuide(c){
+  return `<div class="guide"><p><b>What it is:</b> a short bodyweight core circuit you can do at home. Do each exercise once, rest 30 seconds, then repeat the circuit${c.rounds===2?" (2 rounds)":" (1 round this easy week)"}.</p>
+    <p><b>Why:</b> a little core work most days builds the muscle under your abs and helps your running posture. It's light enough that it won't get in the way of your gym sessions.</p>
+    <ul>${c.items.map(([n,v,u])=>`<li><b>${n}, ${v} ${u}:</b> ${CORE_HOW[n]}</li>`).join("")}</ul>
+    <p>From 11 January the targets go up by 2 reps or 5 seconds. Any time of day works; before bed or straight after a run is easy to stick to.</p></div>`;
+}
 const runFor = i => (i>=0 && i<=LAST) ? RUNS[Math.floor(i/7)][dowOf(i)] || null : null;
 const gymFor = i => (GYM_WEEK[Math.floor(i/7)] || GYM_BY_DOW)[dowOf(i)] || null;
 function gymDone(iso, key){
@@ -959,7 +987,9 @@ function renderToday(){
     const list = sched.filter(x=>x.date===date).sort((a,b)=>a.type==="run"?-1:1);
     const gone = sched.filter(x=>x.orig===date && x.date!==date);
     const times = timesFor(date, list);
+    const dc = coreDay(date), dcId = "core-"+date;
     planSummary = list.length ? list.map(x => `${times[x.id]} ${sessName(x)}${sessDone(x) ? " ✓" : ""}`).join(" · ") : "Rest day";
+    if(dc && !dc.skip) planSummary += ` · Daily core${RUNDONE[dcId] ? " ✓" : ""}`;
     const todayI = dayIdx(now), lookStart = Math.min(todayI - dowOf(todayI), todayI - 1);
     const recent = date < now && dayIdx(date) >= lookStart;      // earlier this week (or yesterday): still reschedulable
     const canChange = date >= now || recent;
@@ -988,6 +1018,12 @@ function renderToday(){
     const ghosts = gone.map(x=>`<div class="row ghost"><div class="k"><span>${x.type==="run"?"Run":"Gym"}</span></div>
       <div><div class="t">${sessName(x)}</div><div class="d">${x.skipped?"Skipped":"Moved to "+niceDay(x.date)}</div></div>
       <button class="mini" data-undo="${x.id}">Undo</button></div>`).join("");
+    const coreRow = dc && !dc.skip ? `<div class="row"><div class="k"><b>10 min</b><span>Core</span></div>
+          <div><div class="t">Daily core ${dc.key} · ${dc.rounds} ${dc.rounds===1?"round":"rounds"}</div><div class="d">${dc.items.map(([n,v,u])=>`${n} ${v} ${u.replace("reps ","").replace(" per side","/side")}`).join(" · ")}</div>
+          <button class="linkbtn" data-guide="${dcId}" aria-expanded="${guideOpen.has(dcId)}">${guideOpen.has(dcId)?"Hide details":"How to do it"}</button></div>
+          <button class="mini ${RUNDONE[dcId]?"on":""}" data-core="${dcId}" ${runCol?"":"disabled"}>${RUNDONE[dcId]?"Done ✓":"Mark done"}</button>
+          ${guideOpen.has(dcId)?coreGuide(dc):""}</div>`
+      : dc && dc.skip ? `<p class="restline">No daily core today: the Core gym session covers it.</p>` : "";
     const empty = !list.length ? `<p class="planmsg">${gone.length ? "Nothing left today." : "Rest day. An easy walk or some mobility work is fine."}</p>` : "";
     const restNote = list.length && !list.some(x=>x.type==="gym") && !gone.some(x=>x.type==="gym") ? `<p class="restline">No gym today${dowOf(i)===6?": it's long-run day":dowOf(i)===5?": rest before tomorrow's long run":""}.</p>`
                    : list.length && !list.some(x=>x.type==="run") && !gone.some(x=>x.type==="run") ? `<p class="restline">No run today.</p>` : "";
@@ -1038,7 +1074,7 @@ function renderToday(){
       if(key==="missedBox"){ const r = insertAfterRow(missedBox); if(r){ missedBox = r; panel = ""; } }
       else if(key==="rows"){ const at = rowsHtml.indexOf(tag); if(at>=0){ const next = rowsHtml.indexOf('<div class="row', at); rowsHtml = next<0 ? rowsHtml + panel : rowsHtml.slice(0,next) + panel + rowsHtml.slice(next); panel = ""; } }
     }
-    body = `${msg}${missedBox}<div class="rows">${rowsHtml}${ghosts}</div>${empty}${restNote}${dayBtn}${panel}`;
+    body = `${msg}${missedBox}<div class="rows">${rowsHtml}${coreRow}${ghosts}</div>${empty}${restNote}${dayBtn}${panel}`;
   }
   const toggle = `<button class="linkbtn plantoggle" data-plantoggle aria-expanded="${planOpen}">${planOpen ? "Hide" : "Show"}</button>`;
   el.innerHTML = `<div class="dayhead"><h2>${nice}</h2>${head}</div>
@@ -1081,6 +1117,15 @@ document.getElementById("today").addEventListener("click",e=>{
   if(gd){ const id=gd.dataset.guide; guideOpen.has(id)?guideOpen.delete(id):guideOpen.add(id); render(); return; }
   const u=e.target.closest("[data-undo]");
   if(u){ undoChange(u.dataset.undo); lastMsg=""; render(); return; }
+  const dk=e.target.closest("[data-core]");
+  if(dk && runCol){
+    const id=dk.dataset.core, was=!!RUNDONE[id];
+    if(was) delete RUNDONE[id]; else RUNDONE[id]=true;
+    render();
+    (was ? runCol.doc(id).delete() : runCol.doc(id).set({date:id.slice(5), core:true, done:true}))
+      .catch(()=>{ if(was) RUNDONE[id]=true; else delete RUNDONE[id]; render(); toast("Couldn't save that. Check your connection and try again."); });
+    return;
+  }
   const r=e.target.closest("[data-run]");
   if(r && runCol){
     const iso=r.dataset.run, was=!!RUNDONE[iso];
@@ -1187,7 +1232,9 @@ function toMarkdown(){
   for(const r of rows) r.sets.forEach((x,k)=> L.push(`| ${r.date} | ${DOW(r.date)} | ${r.exercise} | ${k+1} | ${x.secs!=null?"":fmtKg(x.kg)} | ${x.secs!=null?"":x.reps} | ${x.secs!=null?x.secs:""} |`));
   const sched = schedule();
   L.push("", "## Runs completed", "", "| Date | Day | Run |", "| --- | --- | --- |");
-  for(const d of Object.keys(RUNDONE).sort()){ const r = sched.find(x=>x.type==="run" && x.date===d); L.push(`| ${d} | ${DOW(d)} | ${r ? r.run.t+" · "+r.run.km : "Run"} |`); }
+  for(const d of Object.keys(RUNDONE).filter(k=>!k.startsWith("core-")).sort()){ const r = sched.find(x=>x.type==="run" && x.date===d); L.push(`| ${d} | ${DOW(d)} | ${r ? r.run.t+" · "+r.run.km : "Run"} |`); }
+  L.push("", "## Daily core completed", "", "| Date | Day | Routine |", "| --- | --- | --- |");
+  for(const k of Object.keys(RUNDONE).filter(k=>k.startsWith("core-")).sort()){ const d = k.slice(5), c = coreDay(d); L.push(`| ${d} | ${DOW(d)} | ${c && c.key ? "Daily core "+c.key : "Daily core"} |`); }
   L.push("", "## Plan changes", "", "| Session | Planned date | Now | Moved with |", "| --- | --- | --- | --- |");
   for(const [id,c] of Object.entries(CHANGES).sort()) L.push(`| ${c.type} | ${c.orig} | ${c.to==="skip"?"skipped":c.to} | ${c.with||""} |`);
   L.push("");
@@ -1209,6 +1256,8 @@ function fromMarkdown(text){
       r.sets.push(secs ? {kg:0, secs:Number(secs)} : {kg:Number(kg)||0, reps:Number(reps)});
     } else if(sec.startsWith("runs")){
       out.runs[c[0]] = {date:c[0], done:true};
+    } else if(sec.startsWith("daily core")){
+      out.runs["core-"+c[0]] = {date:c[0], core:true, done:true};
     } else if(sec.startsWith("plan")){
       const [type, orig, now, wth] = c;
       if(type!=="run" && type!=="gym") continue;
