@@ -342,6 +342,9 @@ const START_KG = {
   "Dumbbell Bicep Curl":[10,"your recent curls"], "Incline Dumbbell Curl":[8,"about 80% of your 10 kg standing curl, since the incline makes it harder"],
   "Dumbbell Skullcrusher":[7.5,"your recent skullcrushers"], "Dumbbell Lunge":[10,"your recent lunges"],
   "Single-Leg RDL":[7.5,"your recent single-leg RDLs"], "Seated Leg Curl":[25,"your recent leg curls"],
+  "Cable Overhead Tricep Extension":[12.5,"a little under your pushdown weight, since the overhead position is harder"],
+  "EZ-Bar Curl":[20,"the bar total, a bit under your two 12 kg dumbbells combined"], "Preacher Curl":[15,"the bar total, lighter than a standing curl because the pad stops any swing"],
+  "Decline Crunch":[5,"a 5 kg plate held on your chest"],
   "Cable Crunch":[20,"a moderate cable stack weight; your abs should be doing the work, not your arms"],
   "Hanging Knee Raise":[0,"bodyweight is plenty to start"], "Ab Wheel Rollout":[0,"bodyweight, from your knees"],
   "Dead Bug":[0,"bodyweight is plenty to start"], "Pallof Press":[10,"a light cable weight, since the challenge is resisting the twist"],
@@ -374,6 +377,8 @@ const PLAN = [
   {key:"lb", label:"Lower B + Core", day:"Thu", ex:[
     ["Dumbbell Lunge",3,8,10,2],["Single-Leg RDL",3,8,10,2],["Single-Leg Calf Raise",3,12,15,2],
     ["Cable Crunch",3,10,15,2.5],["Hanging Knee Raise",3,10,15,2],["Pallof Press",3,10,12,2.5]]},
+  {key:"arms", label:"Arms + Abs", day:"Fri", ex:[
+    ["Cable Overhead Tricep Extension",3,10,15,2.5],["EZ-Bar Curl",3,8,12,2.5],["Dumbbell Skullcrusher",3,10,12,2],["Preacher Curl",3,10,12,2.5],["Decline Crunch",3,10,15,2.5]]},
   {key:"core", label:"Core", day:"Thu", ex:[
     ["Cable Crunch",4,10,15,2.5],["Hanging Knee Raise",3,10,15,2],["Ab Wheel Rollout",3,6,10,2],
     ["Pallof Press",3,10,12,2.5],["Side Plank",3,30,45,5,"time"],["Dead Bug",3,8,12,2]]},
@@ -385,7 +390,8 @@ const GOAL = {   /* Block 3 (4 Jan – 28 Mar): where each lift should be by the
   "Cable Tricep Pushdown":[20,15], "Hammer Curl":[14,12], "Pallof Press":[15,12],
   "Leg Press":[123,10], "Romanian Deadlift":[50,10], "Dumbbell Hip Thrust":[38,12], "Dumbbell Lunge":[14,10], "Seated Calf Press":[52,15], "Cable Crunch":[30,15],
   "Lat Pulldown":[35,12], "Cable Row":[32.5,10], "Dumbbell Bench Press":[22,12], "Cable Face Pull":[25,15],
-  "Dumbbell Bicep Curl":[14,12], "Incline Dumbbell Curl":[12,10], "Hanging Knee Raise":[0,15]
+  "Dumbbell Bicep Curl":[14,12], "Incline Dumbbell Curl":[12,10], "Hanging Knee Raise":[0,15],
+  "Cable Overhead Tricep Extension":[20,15], "EZ-Bar Curl":[25,12], "Dumbbell Skullcrusher":[11.5,12], "Preacher Curl":[20,12], "Decline Crunch":[10,15]
 }
 const goalTxt = n => { const g = GOAL[n]; if(!g) return "";
   return g[1]==="s" ? g[0]+" s holds" : g[0]>0 ? fmtKg(g[0])+" kg × "+g[1] : "bodyweight × "+g[1]; };
@@ -586,7 +592,8 @@ const READY = 5000;
 const REST = {"Machine Bench Press":90,"Dumbbell Row":90,"Dumbbell Shoulder Press":90,"Machine Fly":60,"Cable Tricep Pushdown":60,"Hammer Curl":60,
   "Leg Press":120,"Romanian Deadlift":120,"Dumbbell Hip Thrust":90,"Seated Calf Press":60,"Plank":60,
   "Lat Pulldown":90,"Cable Row":90,"Dumbbell Bench Press":90,"Cable Face Pull":60,"Dumbbell Bicep Curl":60,"Incline Dumbbell Curl":60,"Dumbbell Skullcrusher":60,
-  "Dumbbell Lunge":90,"Single-Leg RDL":90,"Seated Leg Curl":60,"Single-Leg Calf Raise":45,"Hip Abductor":60,"Cable Crunch":60,"Hanging Knee Raise":60,"Pallof Press":45,"Ab Wheel Rollout":60,"Side Plank":30,"Dead Bug":45};
+  "Dumbbell Lunge":90,"Single-Leg RDL":90,"Seated Leg Curl":60,"Single-Leg Calf Raise":45,"Hip Abductor":60,"Cable Crunch":60,"Hanging Knee Raise":60,"Pallof Press":45,"Ab Wheel Rollout":60,"Side Plank":30,"Dead Bug":45,
+  "Cable Overhead Tricep Extension":60,"EZ-Bar Curl":60,"Preacher Curl":60,"Decline Crunch":60};
 let RT = null, rtWake = null, rtIv = null;
 try{ const saved = JSON.parse(localStorage.getItem("fp.rest")||"null"); if(saved && saved.end > Date.now()) RT = saved; }catch(_){}
 function rtSave(){ try{ RT ? localStorage.setItem("fp.rest", JSON.stringify(RT)) : localStorage.removeItem("fp.rest"); }catch(_){} }
@@ -711,8 +718,8 @@ const weekLabel = w => w<4 ? `Block 1 · week ${w+1} of 4` : w===4 ? "Break week
 /* Gym days by week when they differ from Mon–Thu: none in the break week, and Christmas week drops Lower B (Christmas Eve). */
 const CORE_WEEK = {0:"ua",1:"la",2:"ub",3:"core"};
 const GYM_WEEK = {4:{}, 6:CORE_WEEK, 8:{0:"ua",1:"la",2:"ub"}};
-/* Block 3: three gym days, Mon to Wed. Each session ends with a core exercise. */
-for(let w = B3; w < WEEKS; w++) GYM_WEEK[w] = {0:"ua",1:"la",2:"ub"};
+/* Block 3: gym Mon to Wed (each ends with a core exercise) plus Friday Arms + Abs. */
+for(let w = B3; w < WEEKS; w++) GYM_WEEK[w] = {0:"ua",1:"la",2:"ub",4:"arms"};   // Friday Arms + Abs, then 20 min easy cardio
 const DRILL = " Cadence drill: 2–3 × 5 min at 152 spm.";
 const RUNS = [
   {1:{t:"Easy run + 6 strides",km:"5 km",d:"Under 150 bpm."+DRILL},
@@ -1037,6 +1044,8 @@ function renderToday(){
     const dc = coreDay(date), dcId = "core-"+date;
     planSummary = list.length ? list.map(x => `${times[x.id]} ${sessName(x)}${sessDone(x) ? " ✓" : ""}`).join(" · ") : "Rest day";
     if(dc && !dc.skip) planSummary += ` · Daily core${RUNDONE[dcId] ? " ✓" : ""}`;
+    const hasCardio = list.some(x => x.type==="gym" && x.gym==="arms"), cdId = "cardio-"+date;
+    if(hasCardio) planSummary += ` · Easy cardio${RUNDONE[cdId] ? " ✓" : ""}`;
     const todayI = dayIdx(now), lookStart = Math.min(todayI - dowOf(todayI), todayI - 1);
     const recent = date < now && dayIdx(date) >= lookStart;      // earlier this week (or yesterday): still reschedulable
     const canChange = date >= now || recent;
@@ -1065,6 +1074,9 @@ function renderToday(){
     const ghosts = gone.map(x=>`<div class="row ghost"><div class="k"><span>${x.type==="run"?"Run":"Gym"}</span></div>
       <div><div class="t">${sessName(x)}</div><div class="d">${x.skipped?"Skipped":"Moved to "+niceDay(x.date)}</div></div>
       <button class="mini" data-undo="${x.id}">Undo</button></div>`).join("");
+    const cardioRow = hasCardio ? `<div class="row"><div class="k"><b>20 min</b><span>Cardio</span></div>
+          <div><div class="t">Easy cardio · bike or elliptical</div><div class="d">Straight after Arms + Abs. Chatting pace, heart rate under about 135 bpm. Burns roughly 200–300 kcal without tiring your legs for the weekend runs.</div></div>
+          <button class="mini ${RUNDONE[cdId]?"on":""}" data-core="${cdId}" ${runCol?"":"disabled"}>${RUNDONE[cdId]?"Done ✓":"Mark done"}</button></div>` : "";
     const coreRow = dc && !dc.skip ? `<div class="row"><div class="k"><b>10 min</b><span>Core</span></div>
           <div><div class="t">Daily core ${dc.key} · ${dc.rounds} ${dc.rounds===1?"round":"rounds"}</div><div class="d">${dc.items.map(([n,v,u])=>`${n} ${v} ${u.replace("reps ","").replace(" per side","/side")}`).join(" · ")}</div>
           <button class="linkbtn" data-guide="${dcId}" aria-expanded="${guideOpen.has(dcId)}">${guideOpen.has(dcId)?"Hide details":"How to do it"}</button></div>
@@ -1121,7 +1133,7 @@ function renderToday(){
       if(key==="missedBox"){ const r = insertAfterRow(missedBox); if(r){ missedBox = r; panel = ""; } }
       else if(key==="rows"){ const at = rowsHtml.indexOf(tag); if(at>=0){ const next = rowsHtml.indexOf('<div class="row', at); rowsHtml = next<0 ? rowsHtml + panel : rowsHtml.slice(0,next) + panel + rowsHtml.slice(next); panel = ""; } }
     }
-    body = `${msg}${missedBox}<div class="rows">${rowsHtml}${coreRow}${ghosts}</div>${empty}${restNote}${dayBtn}${panel}`;
+    body = `${msg}${missedBox}<div class="rows">${rowsHtml}${cardioRow}${coreRow}${ghosts}</div>${empty}${restNote}${dayBtn}${panel}`;
   }
   const toggle = `<button class="linkbtn plantoggle" data-plantoggle aria-expanded="${planOpen}">${planOpen ? "Hide" : "Show"}</button>`;
   el.innerHTML = `<div class="dayhead"><h2>${nice}</h2>${head}</div>
@@ -1169,7 +1181,7 @@ document.getElementById("today").addEventListener("click",e=>{
     const id=dk.dataset.core, was=!!RUNDONE[id];
     if(was) delete RUNDONE[id]; else RUNDONE[id]=true;
     render();
-    (was ? runCol.doc(id).delete() : runCol.doc(id).set({date:id.slice(5), core:true, done:true}))
+    (was ? runCol.doc(id).delete() : runCol.doc(id).set({date:id.replace(/^[a-z]+-/,""), [id.startsWith("cardio-")?"cardio":"core"]:true, done:true}))
       .catch(()=>{ if(was) RUNDONE[id]=true; else delete RUNDONE[id]; render(); toast("Couldn't save that. Check your connection and try again."); });
     return;
   }
@@ -1279,9 +1291,11 @@ function toMarkdown(){
   for(const r of rows) r.sets.forEach((x,k)=> L.push(`| ${r.date} | ${DOW(r.date)} | ${r.exercise} | ${k+1} | ${x.secs!=null?"":fmtKg(x.kg)} | ${x.secs!=null?"":x.reps} | ${x.secs!=null?x.secs:""} |`));
   const sched = schedule();
   L.push("", "## Runs completed", "", "| Date | Day | Run |", "| --- | --- | --- |");
-  for(const d of Object.keys(RUNDONE).filter(k=>!k.startsWith("core-")).sort()){ const r = sched.find(x=>x.type==="run" && x.date===d); L.push(`| ${d} | ${DOW(d)} | ${r ? r.run.t+" · "+r.run.km : "Run"} |`); }
+  for(const d of Object.keys(RUNDONE).filter(k=>!/^(core|cardio)-/.test(k)).sort()){ const r = sched.find(x=>x.type==="run" && x.date===d); L.push(`| ${d} | ${DOW(d)} | ${r ? r.run.t+" · "+r.run.km : "Run"} |`); }
   L.push("", "## Daily core completed", "", "| Date | Day | Routine |", "| --- | --- | --- |");
   for(const k of Object.keys(RUNDONE).filter(k=>k.startsWith("core-")).sort()){ const d = k.slice(5), c = coreDay(d); L.push(`| ${d} | ${DOW(d)} | ${c && c.key ? "Daily core "+c.key : "Daily core"} |`); }
+  L.push("", "## Cardio completed", "", "| Date | Day | Session |", "| --- | --- | --- |");
+  for(const k of Object.keys(RUNDONE).filter(k=>k.startsWith("cardio-")).sort()){ const d = k.slice(7); L.push(`| ${d} | ${DOW(d)} | Easy cardio 20 min |`); }
   L.push("", "## Plan changes", "", "| Session | Planned date | Now | Moved with |", "| --- | --- | --- | --- |");
   for(const [id,c] of Object.entries(CHANGES).sort()) L.push(`| ${c.type} | ${c.orig} | ${c.to==="skip"?"skipped":c.to} | ${c.with||""} |`);
   L.push("");
@@ -1305,6 +1319,8 @@ function fromMarkdown(text){
       out.runs[c[0]] = {date:c[0], done:true};
     } else if(sec.startsWith("daily core")){
       out.runs["core-"+c[0]] = {date:c[0], core:true, done:true};
+    } else if(sec.startsWith("cardio")){
+      out.runs["cardio-"+c[0]] = {date:c[0], cardio:true, done:true};
     } else if(sec.startsWith("plan")){
       const [type, orig, now, wth] = c;
       if(type!=="run" && type!=="gym") continue;

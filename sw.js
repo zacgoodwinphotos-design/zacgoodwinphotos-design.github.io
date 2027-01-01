@@ -1,5 +1,5 @@
 /* Offline support: keeps the app and its images on the phone. Bump VERSION when files change. */
-const VERSION = "fp-v29";
+const VERSION = "fp-v30";
 const ASSETS = [
  "./",
  "index.html",
@@ -52,6 +52,14 @@ const ASSETS = [
  "img/single-leg-calf-raise-start.webp",
  "img/single-leg-rdl-peak.webp",
  "img/single-leg-rdl-start.webp",
+ "img/cable-overhead-tricep-extension-peak.webp",
+ "img/cable-overhead-tricep-extension-start.webp",
+ "img/decline-crunch-peak.webp",
+ "img/decline-crunch-start.webp",
+ "img/ez-bar-curl-peak.webp",
+ "img/ez-bar-curl-start.webp",
+ "img/preacher-curl-peak.webp",
+ "img/preacher-curl-start.webp",
  "img/ab-wheel-rollout-peak.webp",
  "img/ab-wheel-rollout-start.webp",
  "img/bicycle-crunch-peak.webp",
