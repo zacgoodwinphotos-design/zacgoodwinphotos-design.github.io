@@ -366,11 +366,11 @@ const FORM_TIP = {
 const PER_LEG = new Set(["Dumbbell Lunge","Single-Leg RDL","Single-Leg Calf Raise"]);
 const PLAN = [
   {key:"ua", label:"Upper A", day:"Mon", ex:[
-    ["Machine Bench Press",4,8,10,2.5],["Dumbbell Row",4,10,12,2],["Dumbbell Shoulder Press",3,10,12,2],["Machine Fly",3,12,15,2.5],["Cable Tricep Pushdown",3,12,15,2.5],["Hammer Curl",3,10,12,2]]},
-  {key:"la", label:"Lower A", day:"Tue", ex:[
-    ["Leg Press",4,8,10,5],["Romanian Deadlift",3,8,10,2.5],["Dumbbell Hip Thrust",3,10,12,2],["Seated Calf Press",3,12,15,5],["Plank",3,75,90,5,"time"]]},
+    ["Machine Bench Press",4,8,10,2.5],["Dumbbell Row",4,10,12,2],["Dumbbell Shoulder Press",3,10,12,2],["Machine Fly",3,12,15,2.5],["Cable Tricep Pushdown",3,12,15,2.5],["Hammer Curl",3,10,12,2],["Pallof Press",3,10,12,2.5]]},
+  {key:"la", label:"Lower + Core", day:"Tue", ex:[
+    ["Leg Press",4,8,10,5],["Romanian Deadlift",3,8,10,2.5],["Dumbbell Hip Thrust",3,10,12,2],["Dumbbell Lunge",3,8,10,2],["Seated Calf Press",3,12,15,5],["Cable Crunch",3,10,15,2.5]]},
   {key:"ub", label:"Upper B", day:"Wed", ex:[
-    ["Lat Pulldown",4,10,12,2.5],["Cable Row",4,8,10,2.5],["Dumbbell Bench Press",3,10,12,2],["Cable Face Pull",3,12,15,2.5],["Dumbbell Bicep Curl",3,10,12,2],["Incline Dumbbell Curl",3,10,12,2],["Dumbbell Skullcrusher",3,10,12,2]]},
+    ["Lat Pulldown",4,10,12,2.5],["Cable Row",3,8,10,2.5],["Dumbbell Bench Press",3,10,12,2],["Cable Face Pull",3,12,15,2.5],["Dumbbell Bicep Curl",3,10,12,2],["Incline Dumbbell Curl",3,10,12,2],["Hanging Knee Raise",3,10,15,2]]},
   {key:"lb", label:"Lower B + Core", day:"Thu", ex:[
     ["Dumbbell Lunge",3,8,10,2],["Single-Leg RDL",3,8,10,2],["Single-Leg Calf Raise",3,12,15,2],
     ["Cable Crunch",3,10,15,2.5],["Hanging Knee Raise",3,10,15,2],["Pallof Press",3,10,12,2.5]]},
@@ -380,16 +380,13 @@ const PLAN = [
 ];
 /* Block 2 (30 Nov – 24 Jan): where each lift should be by the end of week 11 if the plan goes well.
    [goal weight, goal reps]. The day-to-day suggestion still comes from your last session. */
-const GOAL = {
-  "Machine Bench Press":[47.5,10], "Dumbbell Row":[22,12], "Dumbbell Shoulder Press":[14,12], "Machine Fly":[38,15],
-  "Cable Tricep Pushdown":[25,15], "Hammer Curl":[14,12],
-  "Leg Press":[98,10], "Romanian Deadlift":[47.5,10], "Dumbbell Hip Thrust":[24,12], "Seated Calf Press":[38,15], "Plank":[90,"s"],
-  "Lat Pulldown":[30,12], "Cable Row":[32.5,10], "Dumbbell Bench Press":[20,12], "Cable Face Pull":[21,15],
-  "Dumbbell Bicep Curl":[12,12], "Incline Dumbbell Curl":[10,12], "Dumbbell Skullcrusher":[11.5,12],
-  "Dumbbell Lunge":[14,10], "Single-Leg RDL":[11.5,10], "Seated Leg Curl":[35,12], "Single-Leg Calf Raise":[0,15], "Hip Abductor":[65,15],
-  "Cable Crunch":[27.5,15], "Hanging Knee Raise":[0,15], "Pallof Press":[15,12],
-  "Ab Wheel Rollout":[0,10], "Side Plank":[45,"s"], "Dead Bug":[0,12]
-};
+const GOAL = {   /* Block 3 (4 Jan – 28 Mar): where each lift should be by the end of week 11 (14 Mar) */
+  "Machine Bench Press":[50,10], "Dumbbell Row":[24,12], "Dumbbell Shoulder Press":[14,12], "Machine Fly":[40.5,15],
+  "Cable Tricep Pushdown":[20,15], "Hammer Curl":[14,12], "Pallof Press":[15,12],
+  "Leg Press":[123,10], "Romanian Deadlift":[50,10], "Dumbbell Hip Thrust":[38,12], "Dumbbell Lunge":[14,10], "Seated Calf Press":[52,15], "Cable Crunch":[30,15],
+  "Lat Pulldown":[35,12], "Cable Row":[32.5,10], "Dumbbell Bench Press":[22,12], "Cable Face Pull":[25,15],
+  "Dumbbell Bicep Curl":[14,12], "Incline Dumbbell Curl":[12,10], "Hanging Knee Raise":[0,15]
+}
 const goalTxt = n => { const g = GOAL[n]; if(!g) return "";
   return g[1]==="s" ? g[0]+" s holds" : g[0]>0 ? fmtKg(g[0])+" kg × "+g[1] : "bodyweight × "+g[1]; };
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
@@ -472,7 +469,12 @@ function chart(hist, timed){
 
 function renderTabs(){
   renderToday();
-  document.getElementById("tabs").innerHTML = PLAN.map(p=>`<button class="tab" id="tab-${p.key}" aria-pressed="${p.key===current}" data-k="${p.key}">${p.label}<small>${p.day}</small></button>`).join("");
+  const wk = Math.floor(dayIdx(dayInput.value || today())/7), used = new Set(Object.values(GYM_WEEK[wk] || GYM_BY_DOW));
+  if(!used.size) ["ua","la","ub"].forEach(k=>used.add(k));
+  used.add(current);
+  const shown = PLAN.filter(p=>used.has(p.key));
+  document.getElementById("tabs").style.gridTemplateColumns = `repeat(${shown.length},minmax(0,1fr))`;
+  document.getElementById("tabs").innerHTML = shown.map(p=>`<button class="tab" id="tab-${p.key}" aria-pressed="${p.key===current}" data-k="${p.key}">${p.label}<small>${p.day}</small></button>`).join("");
 }
 /* Exercise order: each session can have its own order, saved on this device and used every week. */
 let reorderMode = false;
@@ -535,7 +537,7 @@ function render(){
         <button class="add" id="add-${sid}" ${db?"":"disabled"}>Add set ${nextSet}</button>
       </form>`;
     return `<section class="card">
-      <div class="top"><div><div class="name">${name}</div><div class="target">${nSets} sets × ${lo}–${hi} ${timed?"seconds":"reps"}${PER_LEG.has(name) ? ` <span class="faint">per leg</span>` : PER_SIDE.has(name) ? ` <span class="faint">per side</span>` : ""}</div>${GOAL[name] ? `<div class="target">Goal by 17 Jan: <b>${goalTxt(name)}</b></div>` : ""}</div><span class="chip ${s.cls}">${s.text}${PER_ARM.has(name) && /kg/.test(s.text) ? `<small>per arm</small>` : ""}</span></div>
+      <div class="top"><div><div class="name">${name}</div><div class="target">${nSets} sets × ${lo}–${hi} ${timed?"seconds":"reps"}${PER_LEG.has(name) ? ` <span class="faint">per leg</span>` : PER_SIDE.has(name) ? ` <span class="faint">per side</span>` : ""}</div>${GOAL[name] ? `<div class="target">Goal by 14 Mar: <b>${goalTxt(name)}</b></div>` : ""}</div><span class="chip ${s.cls}">${s.text}${PER_ARM.has(name) && /kg/.test(s.text) ? `<small>per arm</small>` : ""}</span></div>
       <button class="hist" data-pose="${name}" aria-expanded="${posesOpen.has(name)}">${posesOpen.has(name)?"Hide form images":"Show form images"}</button>
       ${posesOpen.has(name) ? poseHtml + (FORM_TIP[name] ? `<p class="posenote">${FORM_TIP[name]}</p>` : "") : ""}
       <div class="last">${lastTxt}</div>
@@ -695,19 +697,22 @@ document.getElementById("tabs").addEventListener("click",e=>{
   render();
 });
 
-/* Daily overview: the 12-week plan starting Mon 26 Oct 2026 (block 1: weeks 1–4, block 2: weeks 5–12), gym on Mon to Thu. */
+/* Daily overview: the plan starting Mon 26 Oct 2026. Block 1: weeks 1–4; block 2: 30 Nov – 3 Jan; block 3: 4 Jan – 28 Mar (gym Mon to Wed). */
 const START = Date.UTC(2026,9,26);
 const dayIdx = iso => Math.round((Date.UTC(+iso.slice(0,4), +iso.slice(5,7)-1, +iso.slice(8,10)) - START)/86400000);
 const isoOf = i => new Date(START + i*86400000).toISOString().slice(0,10);
 const dowOf = i => ((i%7)+7)%7;
 const GYM_BY_DOW = {0:"ua",1:"la",2:"ub",3:"lb"};
-const WEEKS = 13, LAST = WEEKS*7 - 1;   // block 1 = weeks 0–3, week 4 (23–29 Nov) = break, block 2 = weeks 5–12
-const WEEK_KM = [21,24,26,18, 0, 20,23,26,15, 26,28,30,23];
-const DELOAD = new Set([3,8,12]);
-const weekLabel = w => w<4 ? `Block 1 · week ${w+1} of 4` : w===4 ? "Break week" : `Block 2 · week ${w-4} of 8`;
+const WEEKS = 22, LAST = WEEKS*7 - 1;   // block 1 = weeks 0–3, week 4 = break, block 2 = weeks 5–9 (30 Nov – 3 Jan), block 3 = weeks 10–21 (4 Jan – 28 Mar)
+const WEEK_KM = [21,24,26,18, 0, 20,23,26,15,26, 20,23,24,17, 25,26,28,18, 29,30,30,18];
+const DELOAD = new Set([3,8,13,17,21]);
+const B3 = 10;   // first week of block 3
+const weekLabel = w => w<4 ? `Block 1 · week ${w+1} of 4` : w===4 ? "Break week" : w<B3 ? `Block 2 · week ${w-4} of 5` : `Block 3 · week ${w-B3+1} of 12`;
 /* Gym days by week when they differ from Mon–Thu: none in the break week, and Christmas week drops Lower B (Christmas Eve). */
 const CORE_WEEK = {0:"ua",1:"la",2:"ub",3:"core"};
-const GYM_WEEK = {4:{}, 6:CORE_WEEK, 8:{0:"ua",1:"la",2:"ub"}, 10:CORE_WEEK, 12:CORE_WEEK};
+const GYM_WEEK = {4:{}, 6:CORE_WEEK, 8:{0:"ua",1:"la",2:"ub"}};
+/* Block 3: three gym days, Mon to Wed. Each session ends with a core exercise. */
+for(let w = B3; w < WEEKS; w++) GYM_WEEK[w] = {0:"ua",1:"la",2:"ub"};
 const DRILL = " Cadence drill: 2–3 × 5 min at 152 spm.";
 const RUNS = [
   {1:{t:"Easy run + 6 strides",km:"5 km",d:"Under 150 bpm."+DRILL},
@@ -741,17 +746,43 @@ const RUNS = [
   {1:{t:"Easy run + 6 strides",km:"6 km",d:"Under 150 bpm."+DRILL},
    3:{t:"Tempo",km:"8 km",d:"10 min warm-up, 3 × 8 min at 5:15–5:30/km with 2 min jog, 10 min cool-down.",work:"Run 8 minutes at 5:15–5:30 per km (heart rate about 165–172 bpm), jog easily for 2 minutes. Do this 3 times."},
    6:{t:"Long run",km:"12 km",d:"Under 150 bpm. Walk breaks are fine."}},
-  {1:{t:"Easy run + 6 strides",km:"7 km",d:"Under 150 bpm."+DRILL},
-   3:{t:"Intervals",km:"8 km",d:"10 min warm-up, 5 × 1 km at 4:45–4:55/km with 2 min jog, 10 min cool-down.",work:"Run 1 km hard at 4:45–4:55 per km, then jog slowly for 2 minutes. Repeat 5 times."},
-   5:{t:"Optional easy run",km:"4 km",d:"Only if the week has felt comfortable. Under 150 bpm.",opt:true},
+  /* Block 3: 4 Jan – 28 Mar */
+  {1:{t:"Easy run + 6 strides",km:"5 km",d:"Under 150 bpm, about 6:00–6:40/km."+DRILL},
+   3:{t:"Tempo",km:"7 km",d:"10 min warm-up, 2 × 8 min at 5:05–5:15/km (about 165–172 bpm) with 3 min jog, 10 min cool-down.",work:"Run 8 minutes at 5:05–5:15 per km (heart rate about 165–172 bpm), then jog easily for 3 minutes. Do this 2 times."},
+   6:{t:"Long run",km:"8 km",d:"Under 150 bpm."}},
+  {1:{t:"Easy run + 6 strides",km:"6 km",d:"Under 150 bpm, about 6:00–6:40/km."+DRILL},
+   3:{t:"Intervals",km:"8 km",d:"10 min warm-up, 6 × 800 m at 4:40–4:50/km with 400 m jog, 10 min cool-down.",work:"Run 800 m hard, then jog 400 m. Repeat 6 times at 4:40–4:50 per km (each 800 m takes about 3 min 45 s)."},
+   6:{t:"Long run",km:"9 km",d:"Under 150 bpm."}},
+  {1:{t:"Easy run + 6 strides",km:"6 km",d:"Under 150 bpm, about 6:00–6:40/km."+DRILL},
+   3:{t:"Tempo",km:"8 km",d:"10 min warm-up, 3 × 8 min at 5:05–5:15/km (about 165–172 bpm) with 2 min jog, 10 min cool-down.",work:"Run 8 minutes at 5:05–5:15 per km (heart rate about 165–172 bpm), then jog easily for 2 minutes. Do this 3 times."},
+   6:{t:"Long run",km:"10 km",d:"Under 150 bpm."}},
+  {1:{t:"Easy run + 6 strides",km:"5 km",d:"Under 150 bpm, about 6:00–6:40/km."+DRILL},
+   5:{t:"5K time trial",km:"5 km + 2 km warm-up",d:"parkrun or a flat 5 km, flat out. Goal: about 23:45. Your 5 Dec time was 24:12."},
+   6:{t:"Easy run",km:"5 km",d:"Under 150 bpm, the day after your 5K test."}},
+  {1:{t:"Easy run + 6 strides",km:"6 km",d:"Under 150 bpm, about 6:00–6:40/km."+DRILL},
+   3:{t:"Intervals",km:"8 km",d:"10 min warm-up, 5 × 1 km at 4:40–4:50/km with 2 min jog, 10 min cool-down.",work:"Run 1 km hard at 4:40–4:50 per km, then jog slowly for 2 minutes. Repeat 5 times."},
+   6:{t:"Long run",km:"11 km",d:"Under 150 bpm."}},
+  {1:{t:"Easy run + 6 strides",km:"6 km",d:"Under 150 bpm, about 6:00–6:40/km."+DRILL},
+   3:{t:"Tempo",km:"8 km",d:"10 min warm-up, 2 × 12 min at 5:05–5:15/km (about 165–172 bpm) with 3 min jog, 10 min cool-down.",work:"Run 12 minutes at 5:05–5:15 per km (heart rate about 165–172 bpm), then jog easily for 3 minutes. Do this 2 times."},
+   6:{t:"Long run",km:"12 km",d:"Under 150 bpm. Take water."}},
+  {1:{t:"Easy run + 6 strides",km:"7 km",d:"Under 150 bpm, about 6:00–6:40/km."+DRILL},
+   3:{t:"Intervals",km:"8 km",d:"10 min warm-up, 6 × 800 m at 4:35–4:45/km with 400 m jog, 10 min cool-down.",work:"Run 800 m hard, then jog 400 m. Repeat 6 times at 4:35–4:45 per km (each 800 m takes about 3 min 45 s)."},
    6:{t:"Long run",km:"13 km",d:"Under 150 bpm. Take water."}},
-  {1:{t:"Easy run + 6 strides",km:"7 km",d:"Under 150 bpm."+DRILL},
-   3:{t:"Tempo",km:"9 km",d:"10 min warm-up, 2 × 15 min at 5:10–5:25/km (165–172 bpm) with 3 min jog, 10 min cool-down.",work:"Run 15 minutes at 5:10–5:25 per km (heart rate about 165–172 bpm), jog easily for 3 minutes, then run another 15 minutes."},
-   5:{t:"Optional easy run",km:"4 km",d:"Only if the week has felt comfortable. Under 150 bpm.",opt:true},
+  {1:{t:"Easy run + 6 strides",km:"5 km",d:"Under 150 bpm, about 6:00–6:40/km."+DRILL},
+   5:{t:"5K time trial",km:"5 km + 2 km warm-up",d:"parkrun or a flat 5 km, flat out. Goal: about 23:15. Your 5 Dec time was 24:12."},
+   6:{t:"Easy run",km:"6 km",d:"Under 150 bpm, the day after your 5K test."}},
+  {1:{t:"Easy run + 6 strides",km:"7 km",d:"Under 150 bpm, about 6:00–6:40/km."+DRILL},
+   3:{t:"Tempo",km:"9 km",d:"10 min warm-up, 3 × 10 min at 5:00–5:10/km (about 165–172 bpm) with 2 min jog, 10 min cool-down.",work:"Run 10 minutes at 5:00–5:10 per km (heart rate about 165–172 bpm), then jog easily for 2 minutes. Do this 3 times."},
+   6:{t:"Long run",km:"13 km",d:"Under 150 bpm. Take water."}},
+  {1:{t:"Easy run + 6 strides",km:"7 km",d:"Under 150 bpm, about 6:00–6:40/km."+DRILL},
+   3:{t:"Intervals",km:"9 km",d:"10 min warm-up, 5 × 1 km at 4:35–4:45/km with 2 min jog, 10 min cool-down.",work:"Run 1 km hard at 4:35–4:45 per km, then jog slowly for 2 minutes. Repeat 5 times."},
    6:{t:"Long run",km:"14 km",d:"Under 150 bpm. Take water; walk breaks are fine."}},
-  {1:{t:"Easy run + 6 strides",km:"6 km",d:"Under 150 bpm."+DRILL},
-   3:{t:"Benchmark",km:"5 km + 2 km warm-up",d:"5 km at a steady 145 bpm. Goal: about 6:00–6:05/km, 15–25 s/km quicker than the start."},
-   6:{t:"Long run",km:"10 km",d:"Under 150 bpm. Easy end to the block."}}
+  {1:{t:"Easy run + 6 strides",km:"7 km",d:"Under 150 bpm, about 6:00–6:40/km."+DRILL},
+   3:{t:"Tempo",km:"9 km",d:"10 min warm-up, 2 × 15 min at 5:00–5:10/km (about 165–172 bpm) with 3 min jog, 10 min cool-down.",work:"Run 15 minutes at 5:00–5:10 per km (heart rate about 165–172 bpm), then jog easily for 3 minutes. Do this 2 times."},
+   6:{t:"Long run",km:"14 km",d:"Under 150 bpm. Take water; walk breaks are fine."}},
+  {1:{t:"Easy run + 6 strides",km:"5 km",d:"Under 150 bpm, about 6:00–6:40/km."+DRILL},
+   5:{t:"5K time trial",km:"5 km + 2 km warm-up",d:"parkrun or a flat 5 km, flat out. Goal: under 23:00. Your 5 Dec time was 24:12."},
+   6:{t:"Easy run",km:"6 km",d:"Under 150 bpm, the day after your 5K test."}}
 ];
 let RUNDONE = {}, runCol = null;
 /* Daily core: 8–10 minutes of bodyweight core work every day of block 2, at home, no kit.
@@ -774,7 +805,8 @@ const CORE_HOW = {
 const coreDay = iso => { const i = dayIdx(iso); if(i < 35 || i > LAST) return null;
   const w = Math.floor(i/7);
   if(gymOn(iso) === "core") return {skip:true};
-  const lvl = Math.max(0, Math.floor((w-9)/2)), easy = DELOAD.has(w), key = i % 2 ? "B" : "A";
+  if(w >= B3 && gymOn(iso)) return {skip:true, gym:true};
+  const lvl = Math.min(4, Math.max(0, Math.floor((w-9)/2))), easy = DELOAD.has(w), key = i % 2 ? "B" : "A";
   return {key, rounds: easy ? 1 : 2, items: DAILY_CORE[key].map(([n,v,u]) => [n, v + (u.includes("s") && !u.includes("reps") ? 5*lvl : 2*lvl), u])}; };
 function coreGuide(c){
   return `<div class="guide"><p><b>What it is:</b> a short bodyweight core circuit you can do at home. Do each exercise once, rest 30 seconds, then repeat the circuit${c.rounds===2?" (2 rounds)":" (1 round this easy week)"}.</p>
@@ -799,7 +831,7 @@ function gymDone(iso, key){
 const EASY_HOW = [
   ["Effort", "Gentle and steady. You should be able to chat in full sentences. If you can't, slow down."],
   ["Heart rate", "Keep it under 150 bpm (beats per minute, shown on your watch). If it creeps over, slow down or walk for 30 seconds. Walking is fine and doesn't spoil the run."],
-  ["Pace", "Ignore it. Expect around 6:30–7:00 per km, maybe slower on hills or hot days. That's normal."]
+  ["Pace", "Ignore it. In December you ran around 5:55–6:05 per km at this effort; slower on hills or hot days is normal."]
 ];
 const CADENCE = ["Cadence drill", "Cadence is how many steps you take per minute. Set your watch's metronome to 152 and, for 2 or 3 blocks of 5 minutes, match your steps to the beeps. Take shorter, quicker steps rather than running faster. Over time this makes your stride more efficient and easier on your joints."];
 const STRIDES = ["Strides", "At the very end, do 6 short pick-ups of about 20 seconds. Gradually build to a quick but relaxed speed (not a sprint), then walk for 40 seconds or so before the next one. They wake your legs up and practise good form without tiring you out."];
@@ -834,6 +866,15 @@ const RUN_GUIDE = {
       ["The fast part", "WORK"],
       ["How it should feel", "Brisk, not flat out: you could say a few words. The easy minutes should feel like a normal easy run."],
       ["Cool down", "Jog easily to finish the distance."]]},
+  "5K time trial": {what:"A flat-out 5 km, ideally at a parkrun on Saturday morning. This is your test for the block.",
+    why:"It shows how much faster you're getting. Your 5 km on 5 December took 24:12; the plan aims for under 23:00 by the end of March.",
+    how:[["Warm up", "Jog easily for 10–15 minutes (about 2 km), with 3 or 4 short pick-ups at the end."],
+      ["Pacing", "Start at the pace you want to average, not faster. The first kilometre should feel controlled; the last one should hurt."],
+      ["Record it", "Note your finish time. The app's targets are about 23:45 (30 Jan), 23:15 (27 Feb) and under 23:00 (27 Mar)."],
+      ["Next day", "Just an easy run. Your legs will be tired."]]},
+  "Easy run": {what:"A short, gentle run the day after your 5K test.",
+    why:"It loosens your legs and keeps your week's running going without adding tiredness.",
+    how:EASY_HOW},
   "Benchmark": {what:"A fitness check, not a race. You'll run at a fixed heart rate and see what pace that gives you.",
     why:"If your aerobic base is improving, you'll run faster at the same heart rate. This shows whether the easy running is working.",
     how:[["Warm up", "Jog easily for 2 km."],
@@ -854,7 +895,7 @@ const guideOpen = new Set();
 let missedOpen = false, missedDayOpen = true, gymAnyway = false;
 let planOpen = (() => { try { return localStorage.getItem("fp.planOpen") !== "0"; } catch(_) { return true; } })();
 let CHANGES = {}, chgCol = null, pendingCant = null, lastMsg = "";
-const HARD = new Set(["Intervals","Tempo","Benchmark","Fartlek"]);
+const HARD = new Set(["Intervals","Tempo","Benchmark","Fartlek","5K time trial"]);
 const BASE = (()=>{ const out=[]; for(let i=0;i<=LAST;i++){ const iso=isoOf(i), r=runFor(i), g=gymFor(i), w=Math.floor(i/7);
   if(r) out.push({id:iso+"_run", orig:iso, type:"run", run:r, week:w});
   if(g) out.push({id:iso+"_gym", orig:iso, type:"gym", gym:g, week:w}); } return out; })();
@@ -986,7 +1027,7 @@ function renderToday(){
     body = `<p class="planmsg">Your 4-week plan starts on Monday 26 October. Tap a day above to preview it.</p>`;
   } else if(i>LAST){
     head = `<div class="wk">Plan complete</div>`;
-    body = `<p class="planmsg">The 12-week plan ended on 24 January. Export your log and ask Claude to review it and plan the next block.</p>`;
+    body = `<p class="planmsg">Block 3 ended on 28 March. Export your log and ask Claude to review it and plan the next block.</p>`;
   } else {
     const w=Math.floor(i/7);
     head = `<div class="wk">${weekLabel(w)}${DELOAD.has(w)?" · easy week":""}${WEEK_KM[w]?" · about "+WEEK_KM[w]+" km":""}</div>`;
@@ -1029,9 +1070,9 @@ function renderToday(){
           <button class="linkbtn" data-guide="${dcId}" aria-expanded="${guideOpen.has(dcId)}">${guideOpen.has(dcId)?"Hide details":"How to do it"}</button></div>
           <button class="mini ${RUNDONE[dcId]?"on":""}" data-core="${dcId}" ${runCol?"":"disabled"}>${RUNDONE[dcId]?"Done ✓":"Mark done"}</button>
           ${guideOpen.has(dcId)?coreGuide(dc):""}</div>`
-      : dc && dc.skip ? `<p class="restline">No daily core today: the Core gym session covers it.</p>` : "";
+      : dc && dc.skip ? `<p class="restline">${dc.gym ? "No home core today: your gym session ends with a core exercise." : "No daily core today: the Core gym session covers it."}</p>` : "";
     const empty = !list.length ? `<p class="planmsg">${gone.length ? "Nothing left today." : "Rest day. An easy walk or some mobility work is fine."}</p>` : "";
-    const restNote = list.length && !list.some(x=>x.type==="gym") && !gone.some(x=>x.type==="gym") ? `<p class="restline">No gym today${dowOf(i)===6?": it's long-run day":dowOf(i)===5?": rest before tomorrow's long run":""}.</p>`
+    const restNote = list.length && !list.some(x=>x.type==="gym") && !gone.some(x=>x.type==="gym") ? `<p class="restline">No gym today${list.some(isLong)?": it's long-run day":schedule().some(x=>x.date===isoOf(i+1)&&isLong(x))?": rest before tomorrow's long run":""}.</p>`
                    : list.length && !list.some(x=>x.type==="run") && !gone.some(x=>x.type==="run") ? `<p class="restline">No run today.</p>` : "";
     const open = list.filter(x=>!sessDone(x));
     const dayBtn = date >= now && open.length > 1 ? `<button class="linkbtn" data-cantday="${date}">Can't train today</button>` : "";
